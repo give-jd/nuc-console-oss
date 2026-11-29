@@ -3,7 +3,9 @@
 All notable changes to nuc-console, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Every configuration key named here is described in [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
 
-## [Unreleased]
+## [2.10.0] - 2026-11-30
+
+An Applications page in the web view: what runs on this machine, how to reach it, and a button to open it.
 
 ### Added
 - **An Applications page in the web view** (tab `7`, `/?view=apps`, `[features] apps`, on by default): the applications of this machine, what each does, how it can be reached (Tailscale, Tailscale Serve, local network, this machine only) and, where the browser that is looking can reach it, an **Open** button in a new tab; **Open (unverified)** when that is not certain, and an SSH tunnel command for loopback-only apps. Descriptions come from an optional `apps.ini` beside `config.ini` (example: `config/apps.ini.example`); other web listeners are listed as "Detected, no description". The console contacts no app, and every link is composed by the console from a validated host, port and path. While the console asks for a token, no button leads to the host name you came in by (the browser would send the app the console's cookie; [SECURITY.md](SECURITY.md#the-applications-page)). The collector's `net.json` keeps `terminate_tls` for a TLS-terminated Serve TCP forward. The page is not refreshed in place, is not in the data API, and peer tokens cannot read it. [WEB.md](docs/WEB.md#applications), [CONFIGURATION.md](docs/CONFIGURATION.md#appsini--the-applications-page).
