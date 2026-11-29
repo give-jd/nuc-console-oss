@@ -1,0 +1,27 @@
+# nuc-console: the Applications page (web view, tab 7). Copy this file to apps.ini in the same folder as config.ini.
+# It must be readable by the web view's account (mode 0644, like config.ini): it holds no secrets, so put none in it.
+# Comments go on lines of their own: in a value, '#' and ';' are text. The page builds every link itself: there is no URL key.
+
+[apps]
+# Optional. The names or addresses the links use for a browser that came in over Tailscale / the local network
+# (default: the one the browser used to reach this page).
+# tailscale_host = box.example.ts.net
+# lan_host = box.local
+
+# One section per app: [app:Name]
+[app:Recipes]
+description = The family's recipe book
+# port: the TCP port the app listens on, on this machine (not the Tailscale Serve port). Required.
+port = 3000
+# scheme: http (default) or https. path: starts with one '/' (default /).
+scheme = http
+path = /
+# how: access notes, shown as text
+how = Sign in with the household account
+# web = no: not something a browser opens (never a button)
+web = yes
+
+[app:Photo sync]
+description = Receives the photos of the phones
+port = 8384
+web = no

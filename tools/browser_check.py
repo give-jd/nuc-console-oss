@@ -36,7 +36,7 @@ import urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 
-VIEWS = ("overview", "map", "map-graph", "cpu", "health", "events", "ai", "settings", "telegram", "setup", "layout", "hosts")
+VIEWS = ("overview", "map", "map-graph", "cpu", "health", "events", "ai", "settings", "telegram", "setup", "layout", "hosts", "apps")
 APP_VIEWS = ("overview", "cpu", "health", "map", "ai", "events")  # the live app's screens (/app)
 THEMES = (("auto", "a"), ("dark", "d"), ("light", "l"), ("high-contrast", "h"))
 DENSITIES = (("wall", "w"), ("desk", "k"), ("compact", "c"))
@@ -44,7 +44,7 @@ DENSITIES = (("wall", "w"), ("desk", "k"), ("compact", "c"))
 # builds (154 on the CI runner) from ever finishing the dump; paused, the same script runs (drawing, physics) and only the reload is off
 VIEW_QUERY = {"overview": "", "map": "&view=map", "map-graph": "&view=map&as=graph&pause=1", "cpu": "&view=cpu", "health": "&view=health", "events": "&view=events",
               "ai": "&view=ai", "settings": "&view=settings", "telegram": "&view=telegram", "setup": "&view=setup&step=3", "layout": "&edit=1",
-              "hosts": "&view=hosts"}
+              "hosts": "&view=hosts", "apps": "&view=apps"}
 WINDOW = "1440,900"
 VIRTUAL_TIME_MS = 4000  # the scripts fetch, poll and replace blocks: let the page run this long (virtual time, so it does not wait)
 
@@ -71,6 +71,7 @@ VIEW_LANDMARKS = {
     "telegram": (("the Telegram page", ('id="tg"',)), ("its pairing form", ('action="/telegram/pair"',))),
     "setup": (("the setup guide", ('class="settings wz"',)), ("its steps", ('class="wz-steps"',))),
     "layout": (("the layout editor", ("data-edit",)), ("a card", ('<article class="card',))),
+    "apps": (("the applications", ('class="fl-grid"',)), ("an application's card", ('<article class="fl-card',))),
     "hosts": (("the hosts", ('class="fl-grid"',)), ("a host's card", ('<article class="fl-card',))),
     "wall": (("the key figures", ('class="kpis"',)), ("a card", ('<article class="card',))),
     # the live app: what its script drew from the documents (the server sends an empty <main id="app">)

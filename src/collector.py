@@ -304,8 +304,9 @@ def parse_serve(text):
                             "target": h.get("Proxy") or h.get("Path") or "", "funnel": hostport in funnel})
         for port, cfg in (d.get("TCP") or {}).items():
             if cfg.get("TCPForward") and port.isdigit():
-                out.append({"port": int(port), "path": "tcp", "target": cfg["TCPForward"],
-                            "funnel": any(k.rpartition(":")[2] == port for k in funnel)})
+                out.append(dict({"port": int(port), "path": "tcp", "target": cfg["TCPForward"],
+                                 "funnel": any(k.rpartition(":")[2] == port for k in funnel)},
+                                **({"terminate_tls": cfg["TerminateTLS"]} if cfg.get("TerminateTLS") else {})))
         return out
 
     d = json.loads(text or "{}")

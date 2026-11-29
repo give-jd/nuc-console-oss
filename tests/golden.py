@@ -539,6 +539,7 @@ def _cases():
     for name, query, fleet in (("hosts", "view=hosts", FLEET), ("hosts-detail", "view=hosts&host=bravo", FLEET), ("hosts-no-poller", "view=hosts", NO_POLLER),
                                ("hosts-settings", "view=settings", FLEET), ("hosts-overview", "", FLEET)):
         add("web-shell-" + name, query=query, cfg=peers_cfg, fleet=fleet)
+    add("web-shell-apps", query="view=apps")  # the Applications page of the demo machine (no Host header: no button)
     add("web-shell-hosts-off", query="view=hosts", cfg=dict(peers_cfg, features={"fleet": False}), fleet=FLEET)  # the feature off: the overview, no tab
     # the console's Hosts screens (key 6): the list at two sizes with the cursor elsewhere, a remote overview, a view the cache holds, a peer whose token
     # has scope summary, one that is unreachable, a view the peer does not hold. (Feature off: no key, nothing to draw; tests/test_console_hosts.py)

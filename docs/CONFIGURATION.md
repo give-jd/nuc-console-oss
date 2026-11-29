@@ -49,7 +49,22 @@ their start. In a portable run and the desktop app the settings page turns them 
 | `health` | the **HEALTH** screen: which apps, services and containers cause trouble over time (CPU, memory, crashes, restarts, OOM), disks filling up, hot hours (console key `4`, web `health` link) | the collector keeps `history.db` (SQLite): per-app CPU/memory per hour, events and log *templates* from `journalctl` (Linux), the Event Log (Windows), crash reports (macOS) |
 | `ai` | the **AI** screen: this machine's RAM and GPU, and for each model of its list whether it fits (fits the GPU, GPU+CPU, fits RAM, slows the PC, too big) and how fast it would be (console key `5`, web `ai` link; it is not a rotating page). It reads the hardware, and it is where you set a model up (choose one: it is downloaded, started and turned on; AI on/off; delete) unless `[ai] web_actions = no`; it shows with `[ai] enabled = no` too; `no`: no screen, no key, no link, the hardware is never probed. The advisor itself is `[ai]` below | — (unprivileged: `/proc`, `/sys`, the registry, Windows API; `nvidia-smi`, `sysctl`, `vm_stat`, `system_profiler` with fixed arguments and a time limit of 5 s at most) |
 | `fleet` | the **Hosts** screen (web tab `6`, `/?view=hosts`, `/api/v1/hosts`, a section in the settings page): the machines of `[hosts]` at a glance, from the poller's cache; it shows only while `[hosts]` has entries, and it opens no connection ([WEB.md](WEB.md#hosts)). `no`: no tab, no page, no document | — (reads the poller's cache folder; the poller itself is unprivileged) |
+| `apps` | the **Applications** page (web tab `7`, `/?view=apps`; web only, no console screen): this machine's applications, how each can be reached and, where this browser can, an **Open** button; described in `apps.ini` ([below](#appsini--the-applications-page), [WEB.md](WEB.md#applications)). `no`: no tab, no page | — (reads what `exposure` collects, and `apps.ini`) |
 | `map` | the **MAP** screen: who reaches what and what is behind it, navigable (console key `2`, web `map` link) | `docker inspect`, `ss`, `nsenter … ss` inside every running container (Linux); host sockets (macOS/Windows) |
+
+## `apps.ini` — the Applications page
+
+An optional file of its own, **in the same folder as `config.ini`** (`/etc/nuc-console/apps.ini`; Windows `%ProgramData%\nuc-console\apps.ini`; a portable run: its data folder; with `NUC_CONSOLE_CONFIG`, beside that file). The installers and the updater neither create nor overwrite it. Start from [`config/apps.ini.example`](../config/apps.ini.example). The web view runs as an unprivileged account and must be able to read it (`sudo install -m 0644 apps.ini /etc/nuc-console/apps.ini`), so put no secret in it. It is read again at each page load. With no file the page lists only what it detects.
+
+| Section and key | |
+|---|---|
+| `[apps]` `tailscale_host`, `lan_host` | optional: the name or IP address the links use for a browser that came in over Tailscale or the local network. Default: the one the browser used to reach the page. A browser that reached the page by exactly one of these names is also recognised by it |
+| `[app:Name]` `port` | required: the TCP port the app listens on **on this machine** (not the Tailscale Serve port: that one is found) |
+| `description`, `how` | text shown on the card: what the app does, how to get in |
+| `scheme`, `path` | `http` (default) or `https`; a path that starts with one `/` (default `/`), without spaces, `@`, quotes or backslashes |
+| `web` | `yes` (default); `no`: not something a browser opens, never a button |
+
+There is no URL key: the page composes every link. A wrong entry (bad value, unknown key) is skipped and the page says which and why, and so is the second of two sections with one name; `[DEFAULT]` is not supported (it is reported, and nothing inherits from it); a file that is not valid INI, or longer than 65536 characters, is ignored as a whole, with a warning. Comments go on lines of their own: inside a value `#` and `;` are text.
 
 ## `[dashboard]` — layout
 

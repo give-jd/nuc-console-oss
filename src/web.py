@@ -34,6 +34,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 import advisor
 import aiweb
 import appjs
+import apps
 import ansi  # same directory: the console's drawing of a card, kept in the shell's cards for now
 import cards
 import confedit
@@ -51,6 +52,7 @@ import screens
 import tgweb
 import ui
 import webapi
+import webapps_page
 import webmetrics
 import webcss
 import webjs
@@ -137,8 +139,8 @@ KPI_CARD = {"problems": "attention", "internet": "exposure", "lan": "exposure", 
 KPI_VIEW = {"health": "health", "ai": "ai"}  # the key figures that open a screen
 FLEET_TTL = 5        # seconds the Hosts page and document keep what they read of the poller's cache (it writes every 15 s)
 STALE_PROBLEMS = ("collector-containers", "stale-containers", "collector-net", "stale-net", "collector-boot")  # a collector that is not running
-QUIET_VIEWS = ("settings", "telegram", "setup")  # shell-only pages to change things on or read: no key figures, no refresh or pause links
-PLAIN_VIEWS = ("settings", "setup")  # and the ones that never reload or poll
+QUIET_VIEWS = ("settings", "telegram", "setup", "apps")  # shell-only pages to change things on or read: no key figures, no refresh or pause links
+PLAIN_VIEWS = ("settings", "setup", "apps")  # and the ones that never reload or poll
 FEATURE_WORDS = confedit.FEATURE_WORDS  # the settings page's [features] switches: (key, title, what it is)
 FIX_NOTE_S = 30  # how long the overview shows what the last Execute did
 CONFIG_NOTE_S = 300  # how long the settings page shows what its last save of config.ini did
@@ -216,13 +218,15 @@ class Server(http.server.ThreadingHTTPServer):
         """Characters of the cached pages (the cached map graph is not a page: it counts 0)."""
         return sum(len(v) for _, v in self.cache.values() if isinstance(v, (str, bytes)))
 
-    def page(self, zoom=0, rotate=False, kiosk=False, refresh=0, view="", ui="", card="", edit=False, cookie="", **state):
+    def page(self, zoom=0, rotate=False, kiosk=False, refresh=0, view="", ui="", card="", edit=False, cookie="", req_host="", **state):
         """zoom/refresh 0 = the configured ones: only what the viewer changed is written in the links.
         view='map': the MAP page, state = its open/shut/all/sel/only/pause parameters (see view_params).
-        cookie is the nuc_ui cookie the request came with (prefs.effective checks it)."""
+        cookie is the nuc_ui cookie the request came with (prefs.effective checks it); req_host its Host header (the Applications page's links)."""
         r = refresh or self.cfg["refresh_seconds"]
         if view == "hosts" and not self.fleet_on():
             view = ""  # no [hosts], or [features] fleet = no: the page is not there, as an unknown view is not
+        if view == "apps" and not render.CFG["features"].get("apps", True):
+            view = ""
         here = {"zoom": zoom, "rotate": rotate, "kiosk": kiosk, "refresh": refresh, "ui": ui}
         zoom = zoom or min(ZOOMS, key=lambda z: abs(z - self.zoom))
         self.cpu_feed.max_age = r  # processes are read at most once per refresh interval, however many viewers and pages ask
@@ -258,6 +262,10 @@ class Server(http.server.ThreadingHTTPServer):
             host = state.get("host", "") if state.get("host", "") in {h["name"] for h in render.CFG.get("hosts") or []} else ""
             norm = {"host": host}
             return serve(r / 2, lambda: self.hosts_page(here, host))
+        if view == "apps":  # its links depend on how the browser came in: only a well formed host reaches the page and the cache key
+            host = apps.request_host(req_host)
+            norm = {"host": host}
+            return serve(r / 2, lambda: self.apps_page(here, host))
         if view == "ai":  # the selected model, and the question asked first, are checked here too: the cache key holds only what exists
             rows = screens.ai_rows(render.ai_data()["cat"]) if render.CFG["features"].get("ai", True) else []  # one catalog per AI_TTL
             ids = {m["id"] for m in rows}
@@ -660,6 +668,8 @@ class Server(http.server.ThreadingHTTPServer):
                 print("nuc-console web: hosts badge error:", repr(e)[:200], file=sys.stderr)
                 mark = ""
             out.append(htmlview.tab("6", "Hosts", page_url(dict(here, view="hosts")), view == "hosts", mark))
+        if feats("apps"):  # web only, like Hosts: the console has no such screen
+            out.append(htmlview.tab("7", "Apps", page_url(dict(here, view="apps")), view == "apps"))
         return out
 
     def overview_view(self, here, eff, ctx, r, pause, only, visible, custom=False):
@@ -1002,6 +1012,24 @@ class Server(http.server.ThreadingHTTPServer):
             print("nuc-console web: hosts render error:", repr(e)[:200], file=sys.stderr)
             body = '<p class="sm">the Hosts page could not be drawn (see the service log)</p>'
         return View(body, [], dict({"view": "hosts", "host": host}, **here), True, legacy=False)
+
+    def apps_page(self, here, host):
+        """The Applications page of the shell (webapps_page.page_html): apps.ini and the listeners, with the links this browser can open
+        (apps.build). It is never refreshed in place: its links are external, which the fragment does not accept."""
+        try:
+            st = render.snapshot(0)
+            if render.DEMO:
+                import demo
+                render.demo_defaults()
+                catalog, hosts, warnings = apps.parse_catalog(demo.APPS_INI)
+            else:
+                catalog, hosts, warnings = apps.load_catalog(apps.catalog_path())
+            body = webapps_page.page_html(apps.build(catalog, st["net"], st["cont"], host, hosts, token=bool(self.token),
+                                                      console_port=self.server_address[1]), warnings, host)
+        except Exception as e:  # noqa: BLE001 - a broken state must not take the page down
+            print("nuc-console web: apps render error:", repr(e)[:200], file=sys.stderr)
+            body = '<p class="sm">the Applications page could not be drawn (see the service log)</p>'
+        return View(body, [], dict({"view": "apps"}, **here), False, legacy=False)
 
     def about_html(self, here=None):
         """'About this machine': what the machine is and how it is set up, read-only (this page changes nothing on it)."""

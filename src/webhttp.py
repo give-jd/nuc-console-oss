@@ -483,7 +483,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self._host_open(q)
         if (q.get("view") or [""])[0] == "events" and "format" in (self._strict_query() or q):  # format= (blank) is a bad format, not no format
             return self._events_download(q)
-        page = srv.page(cookie=self._cookie(prefs.COOKIE_NAME), **view_params(q))
+        page = srv.page(cookie=self._cookie(prefs.COOKIE_NAME), req_host=self.headers.get("Host", ""), **view_params(q))
         if (q.get("frag") or [""])[0] == "1" and getattr(page, "blocks", None) is not None:  # a page without blocks (the layout editor) is served whole
             return self._fragment(page.blocks)
         self._send(200, page.encode(), "text/html; charset=utf-8", csp=getattr(page, "csp", CSP), referrer=getattr(page, "referrer", "no-referrer"),

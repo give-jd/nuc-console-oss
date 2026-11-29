@@ -76,6 +76,20 @@ def machine(os_name=None):
 def avg_ghz(os_name=None):
     g = machine(os_name)["ghz"]
     return sum(g) / len(g) if g else None
+# the Applications page's catalog under --demo (invented; the demo never reads the machine's apps.ini)
+APPS_INI = """
+[app:Workflows]
+description = Automations: scheduled jobs and webhooks
+port = 5678
+path = /webhook
+how = Sign in with the demo account
+[app:Blog]
+description = The team's blog
+port = 8081
+[app:Media library]
+description = Films and music
+port = 8096
+"""
 LAN = "192.168.0"    # private range, generic (a public TEST-NET would be flagged as "not local")
 EXT = "198.51.100"   # TEST-NET-2
 TS = "100.64.0"      # CGNAT range used by Tailscale
