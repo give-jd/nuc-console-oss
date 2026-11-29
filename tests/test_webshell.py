@@ -104,7 +104,7 @@ class Shell(unittest.TestCase):
 
     def test_tabs_are_links_with_the_keys_and_help_and_settings(self):
         tabs = [a for t, a, s in self.tree.find("a") if "nav" in s]
-        self.assertEqual([a["data-key"] for a in tabs], ["1", "2", "3", "4", "5"])
+        self.assertEqual([a["data-key"] for a in tabs], ["1", "2", "3", "4", "5", "7"])  # 7: Apps, web only
         self.assertEqual(sum(a.get("aria-current") == "page" for a in tabs), 1)
         self.assertTrue(self.tree.find("a", href="#help"))
         self.assertTrue(self.tree.find("a", href="/?view=settings"))

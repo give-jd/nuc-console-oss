@@ -161,6 +161,12 @@ chosen by an id checked against the configured list (`^[a-z0-9][a-z0-9-]{0,31}$`
 `SameSite=Strict`; none is sent to it from here). The CSP (`connect-src 'self'`), the CORS (none) and `Cross-Origin-Resource-Policy: same-origin` are unchanged. `/api/v1/hosts` needs the viewer's token or cookie: a **peer token is refused** (it is not on its allowlist, so the answer is the `403` of anything else), as are the page and
 `go`. Everything shown is the cache's word, cleaned again (`ui.safe`), with types and lengths checked; a peer's claim is shown as that peer's claim and a state nobody knows is not `ok`. The display name of a host is its own `[host] name`, which a compromised peer can choose: two machines with one name are flagged.
 
+## The Applications page
+
+`/?view=apps` ([docs/WEB.md](docs/WEB.md#applications)) is the one page with links to other programs. It contacts none of them. Every link is composed by the console (`http` or `https`, a host that is a well formed name or address from the request's `Host` or from the administrator's `apps.ini`, a port, a validated path), opens with `rel="noopener noreferrer"`, and the page is not in the data API: a peer token cannot read it.
+
+**The access cookie.** `nuc_token` is host-only but, like every cookie, not bound to a port or a scheme (with `Secure`, set behind HTTPS, it goes only over HTTPS): the browser sends it to any other service on the same host name, which could then use the console as you. So **while a token is configured the page makes no button to the request's own host name**; it shows the address as text and says why. This does not protect a reader who **types that address into the same browser**: the cookie is sent then too, as for any link or bookmark to another port of that name. It also cannot know of a cookie the browser holds for *another* name of this machine, to which a button is made. Run on the console's host name only services you would trust with the console.
+
 ## Remote documents in the console
 
 The console process (the account of the terminal) reads the view documents a peer served, from the cache the poller wrote (`src/remotedoc.py`; it opens no socket and no file of its own, it is given the JSON). That data is foreign, so it is read as such (`tests/test_remotedoc.py`):

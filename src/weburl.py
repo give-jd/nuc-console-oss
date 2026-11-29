@@ -62,6 +62,7 @@ def view_params(q):
     view=setup: the setup guide (/setup?step=N is its address), step=1-5.
     view=hosts: the Hosts page (only with [hosts] and [features] fleet, else the overview): host=<id> one configured peer in detail (page() drops
     an id the configuration does not have); go=<id> there is a redirect to that peer's own address (Handler._host_open), not a page.
+    view=apps: the Applications page (only with [features] apps, else the overview): no parameter of its own.
     view=telegram: the Telegram page (pair this machine with your bot, switch the alerts, test); open=1 there: a redirect to the t.me link of the
     pairing that waits (Handler._tg_open).
     edit=1: the layout editor (the overview in edit mode; with another view it is dropped).
@@ -70,7 +71,7 @@ def view_params(q):
     one = lambda k: (q.get(k) or [""])[0]  # noqa: E731
     num = lambda k: int(one(k)) if NUM.fullmatch(one(k)) else 0  # noqa: E731
     zoom = num("zoom")
-    view = one("view") if one("view") in ("map", "cpu", "health", "ai", "events", "settings", "telegram", "setup", "hosts") else ""
+    view = one("view") if one("view") in ("map", "cpu", "health", "ai", "events", "settings", "telegram", "setup", "hosts", "apps") else ""
     edit = not view and one("edit") == "1"  # the layout editor: the overview in edit mode
     sel = one("sel") if view == "map" and KEY.fullmatch(one("sel")) else \
         one("sel")[:HEALTH_SEL_MAX] if view == "health" else one("sel")[:AI_SEL_MAX] if view == "ai" else \
