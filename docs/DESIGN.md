@@ -282,7 +282,8 @@ there, so the Linux "Docker bypasses ufw" problem does not exist.
 | an enabled block rule matching protocol, port, program, service | blocked (block wins) |
 | an enabled allow rule, remote `*` or `LocalSubnet` | open |
 | an allow rule limited to some addresses | filtered |
-| port keywords (RPC…), local address, interface (type), authenticated peers, a service with no process | unknown `?` |
+| the only allow rules are bound to this machine's own addresses on the interface named `Tailscale`, or to that interface | tailnet only: not on the LAN, open on the tailnet; it does not concern a socket on another address. Any other rule that opens, or might open, the port wins; Group Policy rules make it **unknown** |
+| port keywords (RPC…), any other local address or interface (type), authenticated peers, a service with no process | unknown `?` |
 | no matching rule (default inbound block) | blocked; **unknown** if Group Policy rules exist (not in the local store) |
 | several active profiles (one per network) | the most exposed one |
 

@@ -129,6 +129,54 @@ class WindowsFirewall(unittest.TestCase):
         self.assertEqual(verdict(fw())[0:1], ("blocked",))                                     # default inbound: block
         self.assertIn("default block (Private)", verdict(fw())[1])
 
+    def test_rules_limited_to_the_tailnet(self):
+        # `Tailscale-In`: allow, any program, any port, only on this machine's own tailnet address
+        mine = ["100.64.0.7", "fd7a:115c:a1e0::7", "fe80::1"]
+        ts_in = rule("Tailscale-In", pr=256, la="100.64.0.7")
+        v6 = rule("Tailscale-In", pr=256, la="fd7a:115c:a1e0::7/128")
+        by_if = rule("SSH Tailscale only", lp="445", ifs="Tailscale", ra="100.64.0.0/255.192.0.0")
+        listener = lambda addr="0.0.0.0", port=445: {"proto": "tcp", "addr": addr, "port": port, "pid": 4, "path": ""}  # noqa: E731
+        sv = lambda rules, l=None, ts=mine, **kw: cwin.fw_verdict(dict(fw(rules, **kw), tailnet=ts), l or listener(), {"x": {1}}, ENV)  # noqa: E731
+        for rules in ([ts_in], [v6], [ts_in, v6], [by_if], [rule("x", lp="445", la="100.64.0.7/255.255.255.255")]):
+            self.assertEqual(sv(rules)[0], "tailnet", rules)
+        self.assertEqual(sv([ts_in], listener("192.0.2.10"))[0], "blocked")      # a LAN socket: the rule is not about it
+        self.assertEqual(sv([ts_in], listener("100.64.0.7"))[0], "tailnet")
+        # whatever may open the port more widely wins over the tailnet rule: it never hides it
+        for other in (rule("lan-addr", lp="445", la="192.0.2.10"), rule("lan-type", lp="445", it="Lan"), rule("eth", lp="445", ifs="Ethernet"),
+                      rule("rpc", lp="RPC"), rule("auth", lp="445", auth="O:LSD:"), rule("anysvc", lp="445", svc="*")):
+            self.assertEqual(sv([ts_in, other])[0], "unknown", other["n"])
+        self.assertEqual(sv([ts_in, rule("smb", lp="445")])[0], "open")
+        self.assertEqual(sv([ts_in, rule("some", lp="445", ra="192.0.2.0/24")])[0], "filtered")
+        # 100.64.0.0/10 is carrier-grade NAT too: only the addresses the Tailscale interface really has count
+        self.assertEqual(sv([rule("cgnat", lp="445", la="100.70.1.5")])[0], "unknown")
+        self.assertEqual(sv([rule("net", lp="445", la="100.64.0.0/10")])[0], "unknown")        # a range, not an address of ours
+        for ts in ([], None, ["192.0.2.10"]):                                                 # no tailnet address known: as before
+            self.assertEqual(sv([ts_in], ts=ts)[0], "unknown", ts)
+            self.assertEqual(sv([by_if], ts=ts)[0], "unknown", ts)
+        self.assertEqual(sv([rule("two-if", lp="445", ifs="Tailscale Ethernet")])[0], "unknown")
+        # a block for the tailnet address stays unreadable; several profiles: the most exposed one; Group Policy: cannot tell
+        self.assertEqual(sv([rule("block-ts", a=0, pr=256, la="100.64.0.7"), rule("smb", lp="445")])[0], "open")
+        self.assertEqual(sv([dict(ts_in, pf=2)], current=6)[0], "tailnet")
+        self.assertEqual(sv([ts_in], policy=True)[0], "unknown")
+        # source-limited on one profile, tailnet only on another: one word cannot say "LAN filtered, tailnet open": cannot tell
+        self.assertEqual(sv([ts_in, rule("some", lp="445", ra="192.0.2.0/24", pf=2)], current=6)[0], "unknown")
+
+    def test_a_tailnet_only_port_is_not_reported_on_the_lan(self):
+        f = dict(fw([rule("Tailscale-In", pr=256, la="100.64.0.7")]), tailnet=["100.64.0.7"])
+        l = {"proto": "tcp", "addr": "0.0.0.0", "port": 5432, "pid": 50, "path": SSHD}
+        v = list(cwin.fw_verdict(f, l, {}, ENV))
+        row, = exposure.exposure_rows({"os": "windows", "listeners": [lst(5432, "db", fw=v)]}, None)
+        self.assertEqual((row["lan"], row["ts"], row["warn"], row["bad_note"]), (0, 1, False, False))
+        self.assertEqual(exposure.group_of(row), "TAILNET")
+        self.assertIn("tailnet only", row["note"])
+        # one socket of the port open to the LAN: the port stays on the LAN
+        rows = exposure.exposure_rows({"os": "windows", "listeners": [lst(5432, "db", fw=v), lst(5432, "db", "::", fw=["open", "x"])]}, None)
+        self.assertEqual([r["lan"] for r in rows], [1])
+        # one socket filtered by source, the other tailnet only: filtered on the LAN, and still open on the tailnet
+        for pair in ((["filtered", "x"], v), (v, ["filtered", "x"])):
+            row, = exposure.exposure_rows({"os": "windows", "listeners": [lst(5432, "db", fw=pair[0]), lst(5432, "db", "::", fw=pair[1])]}, None)
+            self.assertEqual((row["lan"], row["ts"]), (2, 1), pair)
+
     def test_rules_by_port_program_service(self):
         self.assertEqual(verdict(fw([rule("ssh", lp="22")]))[0], "open")
         self.assertEqual(verdict(fw([rule("web", lp="80,443,8000-8010")]), port=8005)[0], "open")

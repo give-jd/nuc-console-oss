@@ -9,12 +9,16 @@ Rules of the evaluation (Windows Firewall semantics, simplified on the safe side
   - a profile that is off lets everything in; "block all incoming" blocks everything; default inbound "allow" lets in;
   - otherwise an enabled inbound rule must match protocol, port, program and service; a matching BLOCK rule wins
     over any ALLOW rule; RemoteAddresses '*' or 'LocalSubnet' means open to the LAN, a list of addresses = filtered;
-  - anything that cannot be matched with certainty (port keywords like RPC, a rule bound to an interface type or a local
-    address, running services unreadable) makes the verdict 'unknown' = treated as open, never 'blocked';
-  - with rules coming from Group Policy (not visible in the local store) a 'blocked' becomes 'unknown';
-  - several active profiles (one per network): the most exposed verdict wins.
+  - anything that cannot be matched with certainty (port keywords like RPC, a rule bound to an interface type or to an
+    address that is not our tailnet one, running services unreadable) makes the verdict 'unknown' = treated as open,
+    never 'blocked';
+  - when the only ALLOW rules are bound to the tailnet (our own addresses on the interface named Tailscale, or that
+    interface) the verdict is 'tailnet': not on the LAN, open on the tailnet;
+  - with rules coming from Group Policy (not visible in the local store) 'blocked', 'tailnet' and 'filtered' become 'unknown';
+  - several active profiles (one per network): the most exposed verdict wins ('filtered' next to 'tailnet' = 'unknown').
 """
 import base64
+import ipaddress
 import json
 import ntpath
 import os
@@ -28,7 +32,7 @@ if WINDOWS:
     import winapi
 
 PROFILES = ((1, "Domain"), (2, "Private"), (4, "Public"))
-EXPOSED = {"open": 4, "nofw": 4, "unknown": 3, "filtered": 2, "blocked": 1}  # merge: the most exposed verdict wins
+EXPOSED = {"open": 5, "nofw": 5, "unknown": 4, "filtered": 3, "tailnet": 2, "blocked": 1}  # merge: the most exposed verdict wins
 PORT_KEYWORDS = {"rpc-epmap": [135], "iphttps": [443], "iphttpsin": [443]}  # the others (RPC, Teredo, Ply2Disc...) = unknown
 DYNAMIC_UDP = 49152  # UDP sockets from here up are client sockets (browsers, Teams, QUIC): not services, and they churn
 # Rule groups that Windows enforces only on one special interface, although their stored conditions say "any interface":
@@ -47,8 +51,9 @@ $prof = @{}
 foreach ($t in 1, 2, 4) { $prof["$t"] = @{ enabled = [bool]$p.FirewallEnabled($t); inbound = [int]$p.DefaultInboundAction($t); block_all = [bool]$p.BlockAllInboundTraffic($t) } }
 $rules = @(foreach ($r in $p.Rules) { if ($r.Direction -eq 1 -and $r.Enabled) { @{ n = [string]$r.Name; a = [int]$r.Action; pr = [int]$r.Protocol; lp = [string]$r.LocalPorts; app = [string]$r.ApplicationName; svc = [string]$r.ServiceName; pf = [int]$r.Profiles; ra = [string]$r.RemoteAddresses; la = [string]$r.LocalAddresses; it = [string]$r.InterfaceTypes; ifs = [string]$r.Interfaces; pkg = [string]$r.LocalAppPackageId; owner = [string]$r.LocalUserOwner; g = [string]$r.Grouping; auth = [string]$r.LocalUserAuthorizedList + [string]$r.RemoteUserAuthorizedList + [string]$r.RemoteMachineAuthorizedList; sf = [int]$r.SecureFlags } } })
 $svc = @(Get-CimInstance Win32_Service -Filter "State='Running'" | ForEach-Object { @{ n = [string]$_.Name; pid = [int]$_.ProcessId } })
+$ts = @(Get-NetIPAddress -InterfaceAlias 'Tailscale' -ErrorAction SilentlyContinue | ForEach-Object { [string]$_.IPAddress })
 $nets = @(Get-NetConnectionProfile -ErrorAction SilentlyContinue | ForEach-Object { @{ alias = [string]$_.InterfaceAlias; cat = [string]$_.NetworkCategory } })
-@{ current = [int]$p.CurrentProfileTypes; profiles = $prof; rules = $rules; services = $svc; networks = $nets; policy = [bool](Test-Path 'HKLM:\SOFTWARE\Policies\Microsoft\WindowsFirewall') } | ConvertTo-Json -Depth 4 -Compress
+@{ current = [int]$p.CurrentProfileTypes; profiles = $prof; rules = $rules; services = $svc; networks = $nets; tailnet = $ts; policy = [bool](Test-Path 'HKLM:\SOFTWARE\Policies\Microsoft\WindowsFirewall') } | ConvertTo-Json -Depth 4 -Compress
 """
 
 PS_BOOT = PS_PRELUDE + r"""
@@ -120,7 +125,43 @@ def port_match(spec, port):
     return None if unknown else False
 
 
-def rule_match(r, l, svc_pids, env):
+TAILNET_NETS = (ipaddress.ip_network("100.64.0.0/10"), ipaddress.ip_network("fd7a:115c:a1e0::/48"))
+
+
+def ip_or_none(text):
+    try:
+        return ipaddress.ip_address(str(text).split("%")[0])
+    except ValueError:
+        return None
+
+
+def tailnet_addrs(fw):
+    """The tailnet addresses the interface named Tailscale really has. The range alone proves nothing: 100.64.0.0/10 is
+    carrier-grade NAT too, and an ISP or another VPN may hand it out."""
+    found = (ip_or_none(a) for a in (fw or {}).get("tailnet") or [])
+    return frozenset(ip for ip in found if ip and any(ip in n for n in TAILNET_NETS if n.version == ip.version))
+
+
+def tailnet_only(r, mine):
+    """True when an ALLOW rule is bound to nothing but the tailnet: local addresses that are all our own Tailscale
+    addresses (`Tailscale-In`), and/or the interface named Tailscale. Anything else: False, and the rule is judged as before."""
+    la = (r.get("la") or "*").strip()
+    ifs = (r.get("ifs") or "").strip().lower()
+    if r.get("a") != 1 or not mine or (la == "*" and not ifs) or ifs not in ("", "tailscale"):
+        return False
+    if la == "*":
+        return True
+    for token in la.split(","):
+        try:
+            net = ipaddress.ip_network(token.strip(), strict=False)
+        except ValueError:
+            return False
+        if net.num_addresses != 1 or net.network_address not in mine:
+            return False
+    return True
+
+
+def rule_match(r, l, svc_pids, env, tail=frozenset()):
     """Does an enabled inbound rule apply to listener l ({'proto','port','pid','path','token'})? True/False/None (= cannot tell).
 
     Rules with an owner or an app package are the ones Windows creates for Store apps: they apply only inside that app's
@@ -131,7 +172,7 @@ def rule_match(r, l, svc_pids, env):
     if (r.get("g") or "").lower() in IFACE_ONLY_GROUPS:
         return False
     if (r.get("g") or "").lower() in IFACE_UNSURE_GROUPS:
-        return None if rule_match(dict(r, g=""), l, svc_pids, env) is not False else False
+        return None if rule_match(dict(r, g=""), l, svc_pids, env, tail) is not False else False
     if r.get("pkg") or r.get("owner"):
         tok = l.get("token")
         if tok is None:  # token unreadable (protected process): a program outside the Store app folders is not a Store app
@@ -156,31 +197,40 @@ def rule_match(r, l, svc_pids, env):
         else:  # a service that is not running has no process: its rule cannot be about this socket
             verdicts.append(l.get("pid") in (svc_pids.get(svc.lower()) or ()))
     # bound to a local address, an interface (type), authenticated peers or IPsec: cannot be resolved for "the LAN"
-    if (r.get("la") or "*") != "*" or (r.get("it") or "All") != "All" or r.get("ifs") or r.get("auth") or r.get("sf"):
+    # (`tail` is given for a rule bound to the tailnet only: that binding is understood, and it is not about a LAN socket)
+    bound = not tail and ((r.get("la") or "*") != "*" or r.get("ifs"))
+    if bound or (r.get("it") or "All") != "All" or r.get("auth") or r.get("sf"):
         verdicts.append(None)
+    addr = l.get("addr") or ""
+    if tail and addr not in ("", "0.0.0.0", "::") and ip_or_none(addr) not in tail:
+        verdicts.append(False)
     if False in verdicts:
         return False
     return None if None in verdicts else True
 
 
-def profile_verdict(prof, bit, name, rules, l, svc_pids, env):
+def profile_verdict(prof, bit, name, rules, l, svc_pids, env, mine=frozenset()):
     if not prof.get("enabled", True):
         return "nofw", f"firewall off ({name})"
     if prof.get("block_all"):
         return "blocked", f"block all incoming ({name})"
     if prof.get("inbound") == 1:
         return "open", f"default allow ({name})"
-    blocked, allow_any, allow_some, block_some, unknown = None, None, [], [], None
+    blocked, allow_any, allow_some, block_some, unknown, tailnet = None, None, [], [], None, None
     for r in rules:
         pf = r.get("pf", 0x7FFFFFFF)
         if not pf & bit:
             continue
-        m = rule_match(r, l, svc_pids, env)
+        tail = mine if tailnet_only(r, mine) else frozenset()
+        m = rule_match(r, l, svc_pids, env, tail)
         if m is False:
             continue
         if m is None:
             if r.get("a") == 1 and unknown is None:  # an unreadable ALLOW might open it; an unreadable BLOCK cannot make it worse
                 unknown = r
+            continue
+        if tail:  # lets in the tailnet and nobody else: kept apart, so it never stands in for another rule
+            tailnet = tailnet or r
             continue
         everyone = (r.get("ra") or "*") in ("*", "LocalSubnet")
         if r.get("a") == 0:
@@ -202,6 +252,8 @@ def profile_verdict(prof, bit, name, rules, l, svc_pids, env):
         return "filtered", "only " + ", ".join(dict.fromkeys(allow_some))[:30]
     if unknown:
         return "unknown", f"rule \"{unknown.get('n', '?')}\" not understood ({name})"
+    if tailnet:  # after every other possibility: an unreadable or wider ALLOW must not be hidden by it
+        return "tailnet", f"rule \"{tailnet.get('n', '?')}\" ({name})"
     return "blocked", f"default block ({name})"
 
 
@@ -212,12 +264,15 @@ def fw_verdict(fw, l, svc_pids, env=None):
         return "unknown", "firewall unreadable"
     current = fw.get("current") or 0
     active = [(b, n) for b, n in PROFILES if current & b] or list(PROFILES)  # unknown network profile: consider all
-    best = None
+    best, states = None, set()
     for bit, name in active:
-        v = profile_verdict((fw.get("profiles") or {}).get(str(bit), {}), bit, name, fw.get("rules") or [], l, svc_pids, env)
+        v = profile_verdict((fw.get("profiles") or {}).get(str(bit), {}), bit, name, fw.get("rules") or [], l, svc_pids, env, tailnet_addrs(fw))
+        states.add(v[0])
         if best is None or EXPOSED[v[0]] > EXPOSED[best[0]]:
             best = v
-    if fw.get("policy") and best[0] in ("blocked", "filtered"):
+    if best[0] == "filtered" and "tailnet" in states:  # LAN filtered here, tailnet wide open there: no single word for both
+        return "unknown", "profiles disagree on who gets in"
+    if fw.get("policy") and best[0] in ("blocked", "tailnet", "filtered"):
         return "unknown", "group policy rules not read"
     return best
 
