@@ -1367,6 +1367,16 @@ class Review(Base):
         e = self.poll(p)
         self.assertEqual((e["state"], e["error"]), ("unreachable", "truncated"))
 
+    def test_l3_a_reply_from_a_server_that_closes_the_connection_is_read(self):
+        # what the real web view does (HTTP/1.0, one reply per connection): http.client closes the socket with the last byte
+        p = self.fake()
+
+        class OneShot(fakepeer.Handler):
+            protocol_version = "HTTP/1.0"
+        p.server.RequestHandlerClass = OneShot
+        e = self.poll(p)
+        self.assertEqual((e["state"], e["error"]), ("ok", ""))
+
     def test_l3_a_content_length_that_is_not_a_number_is_a_bad_shape(self):
         for value in ("abc", "\u00b2", "-5", "1e3", "12 34", ""):
             p = self.fake()

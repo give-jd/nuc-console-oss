@@ -525,7 +525,7 @@ def get(t, path, token, cap, limits=None, pin="", insecure=False, allow_loopback
             if int(length) > cap:
                 raise PeerError("unreachable", "too-large")
         chunks, got = [], 0
-        while True:
+        while not resp.isclosed():  # the whole body is in: a server that closes after its reply has taken the socket with it
             left = end - clock()
             if left <= 0:
                 raise PeerError("unreachable", "timeout")
