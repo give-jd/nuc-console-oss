@@ -3,6 +3,13 @@
 All notable changes to nuc-console, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Every configuration key named here is described in [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
 
+## [2.10.2] - 2026-12-03
+
+A patch release: the Hosts view can read other nuc-console machines.
+
+### Fixed
+- **A peer was reported `unreachable (connect)` although it answered.** The web view closes the connection after each reply, and the peer client then touched the closed socket once more: every successful reply was thrown away. The client now stops reading when the body is complete.
+
 ## [2.10.1] - 2026-12-03
 
 A patch release: on Windows, a port that only the tailnet can reach is no longer reported on the LAN.
