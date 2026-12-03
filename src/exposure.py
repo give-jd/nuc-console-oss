@@ -166,11 +166,11 @@ def docker_verdict(du):
     return 1, f"docker: DOCKER-USER without DROP ({len(du)})", True
 
 
-CELL = {"open": 1, "nofw": 1, "filtered": 2, "blocked": 0, "unknown": 3}
+CELL = {"open": 1, "nofw": 1, "filtered": 2, "tailnet": 0, "blocked": 0, "unknown": 3}  # "tailnet": the LAN cell; on the tailnet it is open
 # UDP discovery ports that every browser or OS component binds at the same time (macOS/Windows): one stable name, or the
 # "service" of the port would flip between chrome and msedge at every pass and raise CHANGED alarms
 SHARED_UDP = {5353: "mDNS", 5355: "LLMNR", 1900: "SSDP", 3702: "WS-Discovery", 137: "NetBIOS", 138: "NetBIOS"}
-EXPOSED_RANK = {"open": 4, "nofw": 4, "unknown": 3, "filtered": 2, "blocked": 1}
+EXPOSED_RANK = {"open": 5, "nofw": 5, "unknown": 4, "filtered": 3, "tailnet": 2, "blocked": 1}
 
 
 def exposure_rows(net, cont):
@@ -198,6 +198,7 @@ def exposure_rows(net, cont):
     for l in ls:
         sc = bind_scope(l["addr"])
         r = rows.setdefault((l["port"], l["proto"], sc), {"proc": "", "fw": None, "procs": set()})
+        r["tail"] = r.get("tail") or bool(l.get("fw") and l["fw"][0] == "tailnet")  # a socket the whole tailnet gets into
         r["proc"] = r["proc"] or l["proc"]
         if l["proc"]:
             r["procs"].add(l["proc"])
@@ -228,11 +229,12 @@ def exposure_rows(net, cont):
         ts_cell = 1 if sc in ("wild", "ts") else 0
         if native and sc in ("wild", "lan", "ts"):
             state, fnote = r["fw"] or ("unknown", "firewall n/a")
+            reach = CELL["open" if state == "tailnet" else state]  # the cell on the tailnet
             if sc == "ts":
-                ts_cell, note = CELL[state], "tailnet only" + ("" if state in ("open", "nofw") else " · " + fnote)
+                ts_cell, note = reach, "tailnet only" + ("" if state in ("open", "nofw", "tailnet") else " · " + fnote)
             else:
-                lan_cell, note, bad = CELL[state], fnote, state in ("unknown", "nofw")
-                ts_cell = CELL[state] if sc == "wild" else 0
+                lan_cell, note, bad = CELL[state], ("tailnet only · " if state == "tailnet" else "") + fnote, state in ("unknown", "nofw")
+                ts_cell = (CELL["open"] if r.get("tail") and state == "filtered" else reach) if sc == "wild" else 0
         elif sc in ("wild", "lan"):
             if via_docker:
                 lan_cell, note, bad = docker_verdict(du)

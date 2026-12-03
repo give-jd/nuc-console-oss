@@ -3,6 +3,13 @@
 All notable changes to nuc-console, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Every configuration key named here is described in [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
 
+## [2.10.1] - 2026-12-03
+
+A patch release: on Windows, a port that only the tailnet can reach is no longer reported on the LAN.
+
+### Fixed
+- **Windows: rules limited to Tailscale are understood.** An allow rule bound only to this machine's own Tailscale addresses (as `Tailscale-In`), or only to the interface named `Tailscale`, made the verdict of a port unreadable, so `over-exposed` could report a port reachable over the tailnet alone as reaching the LAN. Such a port is now in the tailnet group (LAN: blocked; Tailscale: open). Any other rule that opens, or might open, the port still wins, and an address in `100.64.0.0/10` counts only if the Tailscale interface has it. A port that moves from the LAN group to the tailnet group is reported as a new exposed port and a gone one until you accept the baseline. [DESIGN.md](docs/DESIGN.md).
+
 ## [2.10.0] - 2026-11-30
 
 An Applications page in the web view: what runs on this machine, how to reach it, and a button to open it.
