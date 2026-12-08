@@ -60,6 +60,10 @@ def ov_tailscale(net, w, k):
     return card_lines(cards.tailscale_card, _ctx(net=net), w, k)
 
 
+def ov_vms(net, w, k):
+    return card_lines(cards.vms_card, _ctx(net=net), w, k)
+
+
 def ov_webapp(net, cont, w, k):
     return card_lines(cards.webapps_card, _ctx(net=net, cont=cont), w, k)
 

@@ -1,4 +1,4 @@
-<!-- Content-Security-Policy: default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; script-src 'sha256-9GZYHRyC/l+um9jeWR6HmXZOs7IkgpqRthuNvzvX+oY=' 'sha256-tpSwEMrXg+Ay4161jeeECySJS+l/9CDSilOodq6tKW8=' 'sha256-AHjgJpn69pqd6UU36KVBGoMFlzAVeqtUQKZgbuYNZvI='; connect-src 'self' -->
+<!-- Content-Security-Policy: default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; script-src 'sha256-9GZYHRyC/l+um9jeWR6HmXZOs7IkgpqRthuNvzvX+oY=' 'sha256-tpSwEMrXg+Ay4161jeeECySJS+l/9CDSilOodq6tKW8=' 'sha256-O7epfLMXb7BXQnPft8UyTkjjeBoCmPxB4d5DRY034JE='; connect-src 'self' -->
 <!doctype html>
 <html lang="en" data-theme="auto" data-density="desk" class="z100 shift-1" data-prefs-src="config">
 <head>
@@ -1523,6 +1523,79 @@
 </p>
 </div>
 </article>
+<article class="card s1 st-ok" data-card="vms" data-rev="8f25884a8e" id="c-vms" data-state="ok" data-title="VMS">
+<div class="ch">
+<h3>VMS</h3>
+<span class="note">1/2 running</span>
+<span class="chip st-ok">✔ ok</span>
+</div>
+<div class="ectl" role="group" aria-label="Layout of VMS">
+<span class="grip" data-drag aria-hidden="true" title="Drag to move">⠿</span>
+<a class="eb" data-earlier href="/?set=euvm&amp;back=edit%3D1" aria-label="Earlier: VMS" title="Earlier">↑</a>
+<a class="eb" data-later href="/?set=edvm&amp;back=edit%3D1" aria-label="Later: VMS" title="Later">↓</a>
+<a class="eb" data-shrink href="/?set=esvm&amp;back=edit%3D1" aria-label="Narrower: VMS" title="Narrower">−</a>
+<span class="wv" aria-hidden="true">
+</span>
+<a class="eb" data-grow href="/?set=egvm&amp;back=edit%3D1" aria-label="Wider: VMS" title="Wider">+</a>
+<a class="eb eb-hide" data-hide href="/?set=ehvm&amp;back=edit%3D1" aria-label="VMS: hide or show" title="Hide or show">
+<span class="t-hide">✕</span>
+<span class="t-show">show</span>
+</a>
+<span class="grip rz" data-size aria-hidden="true" title="Drag to resize">↔</span>
+</div>
+<div class="cb" inert>
+<table class="tbl">
+<colgroup>
+<col class="c-dot">
+<col class="c-name">
+<col class="c-state">
+<col class="c-auto">
+<col class="c-cpu">
+<col class="c-mem">
+</colgroup>
+<thead>
+<tr>
+<th scope="col">
+</th>
+<th scope="col">VM</th>
+<th scope="col">State</th>
+<th class="p2" scope="col">Auto</th>
+<th class="r n p1" scope="col">CPU</th>
+<th class="r n p1" scope="col">Memory</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>
+<span class="t-ok">●</span>
+</td>
+<td>web-01</td>
+<td>
+<span class="t-ok">running</span>
+</td>
+<td class="p2">
+<span class="t-muted">auto</span>
+</td>
+<td class="r n p1">12%</td>
+<td class="r n p1">4.0G</td>
+</tr>
+<tr>
+<td>
+<span class="t-muted">○</span>
+</td>
+<td>lab-win</td>
+<td>
+<span class="t-muted">shutoff</span>
+</td>
+<td class="p2">
+</td>
+<td class="r n p1">-</td>
+<td class="r n p1">-</td>
+</tr>
+</tbody>
+</table>
+</div>
+</article>
 </main>
 <footer class="foot">
 <a href="/?">Done</a>
@@ -1745,7 +1818,7 @@
   if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", main); return; }
   const grid = document.querySelector("main.grid[data-edit]");
   if (!grid) return;
-  const CODES = new Map("attention:at exposure:ex webapps:wa firewall:fw system:sy containers:ct databases:db boot:bo network_traffic:nt sessions:se tailscale:ts docker_disk:dd disks:di".split(" ").map(p => p.split(":"))), live = document.getElementById("live");
+  const CODES = new Map("attention:at exposure:ex webapps:wa firewall:fw system:sy containers:ct databases:db boot:bo network_traffic:nt sessions:se tailscale:ts docker_disk:dd disks:di vms:vm".split(" ").map(p => p.split(":"))), live = document.getElementById("live");
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
   const load = (url, etag, signal) => {  // the only door to the network: this server's "/?..." pages
     if (typeof url !== "string" || !url.startsWith("/?")) return Promise.reject(new Error("refused"));

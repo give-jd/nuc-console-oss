@@ -438,7 +438,7 @@ def page_rete(net, cont, w, now=None, baseline=False):
 
 # The overview's sections are cards (cards.py), registered in the order of the screen; every builder is in cards.py (cards.NATIVE).
 for _id in ("attention", "exposure", "webapps", "firewall", "system", "containers", "databases", "boot", "network_traffic", "sessions",
-            "tailscale", "docker_disk", "disks"):
+            "tailscale", "docker_disk", "disks", "vms"):
     cards.register(_id, *cards.NATIVE[_id][:2], cards.NATIVE[_id][2])
 
 
@@ -478,6 +478,9 @@ def even_columns(pre, ncol, cw, w):
     return pack(blocks, ncol, cw, w, hi, [""])
 
 
+OPTIONAL = ("vms",)  # overview cards shown only where they fit: never the reason the other cards lose detail
+
+
 def page_overview(s, cont, net, boot, w, body_h, pb=None, baseline=False, now=None, details=None, scroll=False):
     """Everything on one screen. If it does not fit, details shrink (k = 0..3); at the last level no empty lines.
 
@@ -505,6 +508,8 @@ def page_overview(s, cont, net, boot, w, body_h, pb=None, baseline=False, now=No
             trunc.add(n)
         return list(lines)
 
+    left_out = set()  # OPTIONAL cards this level of detail leaves out because they do not fit (see the levels below)
+
     def make_cand(k, full=False):
         """(card id, block) per section at detail level k: a section switched off in config.ini does not appear. The card comes from the
         registry (cards.build), which remembers it for this frame: the levels and expand() ask for the same card again and again."""
@@ -512,11 +517,12 @@ def page_overview(s, cont, net, boot, w, body_h, pb=None, baseline=False, now=No
         if k < 4:
             have |= {"databases", "boot", "webapps"}
         if k <= 3 and (w >= WIDE or scroll):  # wide consoles (or a page that scrolls): the detail sections stay at every level
-            have |= {"network_traffic", "sessions", "tailscale", "docker_disk", "disks"}
+            have |= {"network_traffic", "sessions", "tailscale", "docker_disk", "disks", "vms"}
         # the order is fixed (config.ini [dashboard] sections, or [ui] layout / order: card_order), never decided by which block happens to fit where
         def lines_of(n, c_):
             return mark_title(card_block(n, k, c_, full), cards.build(n, ctx, k, caps_at(c_, full)).state)  # the card's state in front of its title, when it is not fine
-        return [(n, lambda c_, n=n: lines_of(n, c_)) for n in card_order(ctx, CFG["sections"]) if n in have and cards.enabled(n, CFG)]
+        return [(n, lambda c_, n=n: lines_of(n, c_)) for n in card_order(ctx, CFG["sections"])
+                if n in have and n not in left_out and cards.enabled(n, CFG)]
 
     def detail_pages(hid):
         """The sections that hid items ("… +N more"), built in full at the richest level and laid out page by page."""
@@ -549,9 +555,15 @@ def page_overview(s, cont, net, boot, w, body_h, pb=None, baseline=False, now=No
         levels = levels[2:]
     for i, (k, spaced) in enumerate(levels):
         trunc.clear()  # only what the level that is finally shown hides counts
+        left_out.clear()
         blocks = [fn for _, fn in make_cand(k)]
         last = i == len(levels) - 1
         lines = pack(blocks, ncol, cw, w, 10 ** 6 if last else body_h, [""] if spaced else [])  # last level: no limit (the page splits)
+        if lines is None and not last:  # an optional card is left out before the others lose detail
+            # (all optional cards go at once: drop them one by one if a second one ever joins OPTIONAL)
+            left_out.update(OPTIONAL)
+            trunc.clear()
+            lines = pack([fn for _, fn in make_cand(k)], ncol, cw, w, body_h, [""] if spaced else [])
         if lines is not None:
             if not last:
                 # the caps ("… +N more") are not about space: lift each one if the layout still fits, so a free corner of the

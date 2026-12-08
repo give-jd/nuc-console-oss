@@ -359,7 +359,7 @@ class WebOnlyFieldsTests(unittest.TestCase):
 
 # ---- the cards built of components -------------------------------------------------------------------------------------------------
 
-NATIVE = ("disks", "docker_disk", "sessions", "tailscale", "network_traffic")
+NATIVE = ("disks", "docker_disk", "sessions", "tailscale", "network_traffic", "vms")
 
 
 def ctx_of(**kw):
@@ -387,7 +387,7 @@ class NativeCardTests(unittest.TestCase):
         ctx = ctx_of()
         for id, fn, arg in (("disks", cardlines.ov_dischi, ctx.s), ("sessions", cardlines.ov_sessioni, ctx.s),
                             ("tailscale", cardlines.ov_tailscale, ctx.net), ("docker_disk", cardlines.ov_docker, ctx.boot),
-                            ("network_traffic", cardlines.ov_traffico, ctx.s)):
+                            ("network_traffic", cardlines.ov_traffico, ctx.s), ("vms", cardlines.ov_vms, ctx.net)):
             for k in (-2, 0, 3):
                 card = cards.build(id, ctx, k, cards.Caps(100))
                 got = ansi.card_lines(card, 100)[0]

@@ -26,6 +26,7 @@ How a problem becomes the state of a card (PROBLEM_CARDS: the problem ids of pro
   baseline-missing  baseline-unreadable  baseline-incomplete                                 exposure
   users-changed  keys-changed  cron-changed  units-changed                                  exposure
   disk-smart-failed  disk-wear  disk-media-errors                                          disks
+  vm-down  vm-paused                                                                   vms
   firewall-off  firewall-policy  firewall-unreadable  ufw-missing  ufw-off  ufw-unreadable      firewall
   config-unreadable                                                                  exposure webapps (and attention)
   feature-hidden                                                                     exposure firewall
@@ -112,7 +113,7 @@ class Ctx(object):
 
 # ---- the problems a card answers for ------------------------------------------------------------------------------------------
 
-_NET_CARDS = ("exposure", "firewall", "webapps", "databases", "tailscale")
+_NET_CARDS = ("exposure", "firewall", "webapps", "databases", "tailscale", "vms")
 PROBLEM_CARDS = {
     "collector-containers": ("containers",), "stale-containers": ("containers",), "unhealthy-container": ("containers",),
     "container-exited": ("containers",), "container-no-restart": ("containers",), "containers-not-back": ("containers",),
@@ -130,6 +131,7 @@ PROBLEM_CARDS = {
     "baseline-missing": ("exposure",), "baseline-unreadable": ("exposure",), "baseline-incomplete": ("exposure",),
     "users-changed": ("exposure",), "keys-changed": ("exposure",), "cron-changed": ("exposure",), "units-changed": ("exposure",),
     "disk-smart-failed": ("disks",), "disk-wear": ("disks",), "disk-media-errors": ("disks",),
+    "vm-down": ("vms",), "vm-paused": ("vms",),
     "firewall-off": ("firewall",), "firewall-policy": ("firewall",), "firewall-unreadable": ("firewall",),
     "ufw-missing": ("firewall",), "ufw-off": ("firewall",), "ufw-unreadable": ("firewall",),
     "config-unreadable": ("exposure", "webapps"),
@@ -164,6 +166,8 @@ def _readable(id, ctx):
         return _has(net, "dbs")
     if id == "tailscale":
         return _has(net, "ts_peers")
+    if id == "vms":  # no libvirt here (or another OS, or switched off) is nothing to show, not unknown
+        return _has(net, "vms") or is_absent(net, "vms")
     if id == "containers":
         return isinstance(ctx.cont, dict) and (bool(ctx.cont.get("absent")) or isinstance(ctx.cont.get("containers"), list))
     if id == "boot":
@@ -190,6 +194,8 @@ def _quiet(id, ctx):
         return not s.get("net")
     if id == "disks":
         return not s.get("fs")
+    if id == "vms":
+        return not (ctx.net or {}).get("vms")
     return False
 
 
@@ -443,6 +449,40 @@ def tailscale_card(ctx, k, caps):
     cols = [Col("dot", "", w=1), Col("name", "Node", w=18), Col("os", "OS", prio=2, w=8), Col("state", "State")]
     more = More(len(peers) - len(shown), "nodes") if len(peers) > len(shown) else None
     return _native_card("tailscale", ctx, note, [Table(cols, rows)] + ([more] if more else []), more)
+
+
+VM_LOOK = {"running": ("●", "ok"), "blocked": ("●", "ok"), "paused": ("!", "warn"), "pmsuspended": ("!", "warn"), "crashed": ("✖", "err"),
+           "shutoff": ("○", "muted"), "shutdown": ("○", "muted")}  # anything else (nostate, unknown) is '?'
+VM_DOWN = ("shutoff", "crashed", "nostate")  # with autostart: problems.vm_problems raises vm-down
+
+
+@native("vms", "VMS", "vms")
+def vms_card(ctx, k, caps):
+    net = ctx.net
+    vms = (net or {}).get("vms")
+    if vms is None:
+        return _native_card("vms", ctx, "", [unavail(net, "vms")])
+    vms = [v for v in vms if isinstance(v, dict) and isinstance(v.get("name"), str)]
+    if not vms:
+        return _native_card("vms", ctx, "", [Msg("info", "no virtual machines")])
+    now = _now(ctx)
+    running = sum(v.get("state") in ("running", "blocked") for v in vms)
+    note = f"{running}/{len(vms)} running" + (f" · stale data ({ui.fmt_ago(now - net['ts'])} old)" if now - net.get("ts", now) > NET_STALE_S else "")
+    down = lambda v: v.get("autostart") is True and v.get("state") in VM_DOWN
+    tone_of = lambda v: VM_LOOK.get(v.get("state"), ("?", "unknown"))[1]
+    rank = lambda v: (0 if down(v) or tone_of(v) in ("err", "warn", "unknown") else 1 if tone_of(v) == "ok" else 2, v["name"])  # trouble first
+    shown = caps.lim(sorted(vms, key=rank), 8, "vms")
+    rows = []
+    for v in shown:
+        mark, tone = VM_LOOK.get(v.get("state"), ("?", "unknown"))
+        pct, mem = ui.num(v.get("cpu_pct")), ui.num(v.get("mem_kib"))
+        rows.append(Row([Span(mark, tone), ui.safe(v["name"])[:20], Span(ui.safe(v.get("state") or "unknown")[:11], tone),
+                         Span("auto", "err" if down(v) else "muted") if v.get("autostart") is True else "",
+                         "-" if pct is None else f"{pct:.0f}%", "-" if mem is None else ui.human(mem * 1024)]))
+    cols = [Col("dot", "", w=1), Col("name", "VM", w=20), Col("state", "State", w=11), Col("auto", "Auto", prio=2, w=4),
+            Col("cpu", "CPU", align="r", num=True, prio=1, w=4), Col("mem", "Memory", align="r", num=True, prio=1, w=6)]
+    more = More(len(vms) - len(shown), "VMs") if len(vms) > len(shown) else None
+    return _native_card("vms", ctx, note, [Table(cols, rows)] + ([more] if more else []), more)
 
 
 @native("network_traffic", "NETWORK TRAFFIC", "network_traffic")

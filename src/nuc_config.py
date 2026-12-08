@@ -19,7 +19,7 @@ import threading
 WINDOWS, MACOS = sys.platform == "win32", sys.platform == "darwin"
 LINUX = not (WINDOWS or MACOS)
 OS_NAME = "windows" if WINDOWS else "darwin" if MACOS else "linux"  # written in the state files: the renderer reads it
-VERSION = "2.10.2"  # this release: the release workflow refuses a tag that does not match it, nuc-console-update compares it
+VERSION = "2.11.0"  # this release: the release workflow refuses a tag that does not match it, nuc-console-update compares it
 PORTABLE = os.environ.get("NUC_CONSOLE_HOME", "")  # portable run (run.sh / run.cmd): config, state and baseline in that folder
 if PORTABLE:
     BASE_DIR = os.path.abspath(PORTABLE)
@@ -70,7 +70,7 @@ HOST_ID_PATH = os.environ.get("NUC_CONSOLE_HOST_ID") or os.path.join(LIB_DIR, "h
 HOST_ID_RE = re.compile(r"[0-9a-f]{16}")
 HOST_LABEL_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,39}")  # [host] name
 FEATURES = ("containers", "databases", "exposure", "webapps", "firewall", "fail2ban", "tailscale", "boot", "docker_disk",
-            "network_traffic", "sessions", "disks", "thermal", "map", "cpu", "health", "ai", "fleet", "apps")
+            "network_traffic", "sessions", "disks", "thermal", "map", "cpu", "health", "ai", "fleet", "apps", "vms")
 MODES = ("overview", "rotate")
 REFRESH_MIN, REFRESH_MAX = 1, 10  # seconds between two redraws ([dashboard] refresh_seconds): every screen and page
 # macOS/Windows: how the dashboard is shown ([display] mode). 'kiosk' is accepted for the full-screen window.
@@ -78,7 +78,7 @@ DISPLAY_MODES = {"browser": "browser", "fullscreen": "fullscreen", "kiosk": "ful
 # Fixed on-screen order of the overview sections (most important first: what needs action, then security posture,
 # then resources, workloads, history, then detail panels). Overridable with [dashboard] sections.
 SECTIONS = ("attention", "exposure", "webapps", "firewall", "system", "containers", "databases", "boot", "network_traffic", "sessions",
-            "tailscale", "docker_disk", "disks")
+            "tailscale", "docker_disk", "disks", "vms")
 # notify.py (Telegram): its own folder, owned by the unprivileged service user: bot token, paired chat (0600), status.json (0644)
 NOTIFY_DIR = os.environ.get("NUC_CONSOLE_NOTIFY_DIR") or (os.path.join(BASE_DIR, "notify") if WINDOWS or PORTABLE else "/var/lib/nuc-console-notify")  # portable: under data/
 TELEGRAM_DETAILS = ("titles", "full")  # titles: only the problem's title leaves the machine; full: its text too (names, ports)
@@ -91,7 +91,8 @@ TELEGRAM_WEB = "web.json"  # in NOTIFY_DIR: what the web view's Telegram page ch
 MUTABLE_ALERTS = ("journal-errors", "thermal", "throttling", "container-exited", "unhealthy-container", "collector-boot",
                   "reboot-required", "disk-inodes",
                   "container-no-restart", "containers-not-back",
-                  "display-stuck", "oom-killed", "memory-pressure", "nic-resets", "ai-down", "peer-down", "fleet-poller-down")
+                  "display-stuck", "oom-killed", "memory-pressure", "nic-resets", "ai-down", "peer-down", "fleet-poller-down",
+                  "vm-down", "vm-paused")
 
 # [services] must_run and [tls] watch: what the root collector checks (units to ask systemctl about, certificates to read). Both lists are
 # validated here, by load() (the settings page refuses a bad value) and again by the collector, which runs this very function.
