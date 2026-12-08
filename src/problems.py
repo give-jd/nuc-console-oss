@@ -239,6 +239,18 @@ def _names(pid, text, names, out, sev):
     out.append((sev, text, pid))
 
 
+def vm_problems(vms):
+    """[(severity, text, id)] from net['vms']: vm-down (autostart set, not running), vm-paused. Anything malformed says nothing."""
+    out = []
+    rows = [v for v in vms if isinstance(v, dict) and isinstance(v.get("name"), str)] if isinstance(vms, list) else []
+    for pid, sev, head, states, auto in (("vm-down", 2, "VM with autostart not running: ", cards.VM_DOWN, True),
+                                         ("vm-paused", 1, "VM paused: ", ("paused", "pmsuspended"), False)):
+        names = [v["name"] for v in rows if v.get("state") in states and (v.get("autostart") is True or not auto)]
+        if names:
+            _names(pid, head + ", ".join(safe(n)[:40] for n in names[:3]) + (f" … +{len(names) - 3}" if len(names) > 3 else ""), names, out, sev)
+    return out
+
+
 def host_checks(boot, net, cont, now):
     """What boot.json's services, sshd and certs sections say, as (severity, text, id): a unit that must run and does not, the sshd settings
     that weaken a login, a certificate near its end. Names and counts only; a section the collector did not write (Windows/macOS, not
@@ -536,6 +548,7 @@ def problems_raw(net, cont, now=None, boot=False, thermal=None, baseline=False, 
     if isinstance(baseline, dict):  # users, keys, cron, units (Linux): a section the baseline lacks is one quiet note, never an alarm
         out.extend(integrity.baseline_problems(net, baseline, ACCEPT_CMD))
     out.extend(integrity.smart_problems(net.get("smart")))
+    out.extend(vm_problems(net.get("vms")))
     if net.get("listeners") is not None:
         rows = exposure_rows(net, cont)
         pub = [r for r in rows if r["net"] == 1]
@@ -666,6 +679,14 @@ CATALOG = {
 }
 
 
+CATALOG.update({  # libvirt/KVM virtual machines ([features] vms, Linux, virsh)
+    "vm-down": ("Virtual machine with autostart not running", "a VM meant to start with the host is shut off or crashed: what it serves is down",
+                "sudo virsh -c qemu:///system list --all; sudo virsh -c qemu:///system start <name>; if it crashed: its log in /var/log/libvirt/qemu/<name>.log; "
+                "if it is meant to stay off: sudo virsh -c qemu:///system autostart --disable <name>"),
+    "vm-paused": ("Virtual machine paused", "a paused or suspended VM keeps its memory but serves nothing",
+                  "sudo virsh -c qemu:///system domstate --reason <name>; sudo virsh -c qemu:///system resume <name> (pmsuspended: dompmwakeup <name>); "
+                  "libvirt pauses a VM when its disk is full or failing: df -h"),
+})
 CATALOG.update({  # the kernel's own log (Linux): graphics, disk, memory, network adapter, the OOM killer; memory pressure (PSI)
     "display-stuck": ("Graphics driver stuck", "the kernel's graphics driver stopped answering: the monitor can stay black while every service looks fine",
                       "do not replug the HDMI/DisplayPort cable and do not force a connector 'detect' (that can trigger the hang); press a key or switch "

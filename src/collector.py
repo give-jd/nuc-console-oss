@@ -40,12 +40,12 @@ elif MACOS:
 NET_FEATURE = {"listeners": "exposure", "serve": "exposure", "ts_peers": "tailscale", "ufw": "firewall",
                "docker_user": "firewall", "iptables": "firewall", "drops": "firewall", "dbs": "databases",
                "f2b": "fail2ban", "firewall": "firewall", "links": "map",
-               "users": "exposure", "keys": "exposure", "cron": "exposure", "units": "exposure", "smart": "disks"}
+               "users": "exposure", "keys": "exposure", "cron": "exposure", "units": "exposure", "smart": "disks", "vms": "vms"}
 BOOT_FEATURE = {"analyze": ("boot",), "blame": ("boot",), "failed": ("boot",), "deps": ("boot",), "enabled": ("boot",), "journal": ("boot",),
                 "kernlog": ("boot",), "containers": ("boot", "containers"), "docker_df": ("docker_disk",), "inodes": ("disks",),
                 "services": ("boot",), "sshd": ("boot",), "certs": ("boot",)}
 # Linux-only sections: on macOS/Windows they are "not available on this OS" (no error, no alarm)
-LINUX_ONLY_NET = ("ufw", "docker_user", "iptables", "drops", "f2b", "users", "keys", "cron", "units", "smart")
+LINUX_ONLY_NET = ("ufw", "docker_user", "iptables", "drops", "f2b", "users", "keys", "cron", "units", "smart", "vms")
 UNSUPPORTED_BOOT_BY_OS = {"darwin": ("analyze", "blame", "journal", "deps", "kernlog", "reboot", "clock", "services", "sshd"),
                           "windows": ("blame", "kernlog", "updates", "clock", "inodes", "services", "sshd"),
                           "linux": ("posture",)}  # the host-hygiene sections are Linux (inodes: macOS too)
@@ -1563,6 +1563,9 @@ def collect_net():
     def smart():
         return collect_smart()
 
+    def vms():
+        return collect_vms()
+
     if not LINUX:
         section("firewall", firewall)  # before the listeners: their verdicts depend on it
     section("listeners", listeners)
@@ -1578,7 +1581,80 @@ def collect_net():
     for key, fn in integrity.COLLECT.items():  # the baseline's other sections: plain reads as root, no command
         section(key, fn)
     section("smart", smart)
+    section("vms", vms)  # last: a slow libvirt must not delay the other sections
     return d
+
+
+VIRSH = ("virsh", "-c", "qemu:///system")
+VIRSH_TIMEOUT_S, VMS_MAX, VM_NAME_MAX = 5, 64, 64
+VM_STATES = {0: "nostate", 1: "running", 2: "blocked", 3: "paused", 4: "shutdown", 5: "shutoff", 6: "crashed", 7: "pmsuspended"}
+_VM_PREV = {}  # name -> (monotonic time, cpu.time ns) of the previous pass: the CPU % is the difference between two passes
+
+
+def parse_virsh_names(text):
+    """`virsh list --name` -> set of domain names (blank lines ignored)."""
+    return {line.strip() for line in text.splitlines() if line.strip()}
+
+
+def _vint(v):
+    try:
+        n = int(v)
+    except (TypeError, ValueError):
+        return None
+    return n if n >= 0 else None
+
+
+def parse_domstats(text):
+    """`virsh domstats --raw --state --cpu-total --balloon --vcpu` -> [{name, state, vcpus, mem_kib, mem_max_kib, cpu_ns}]. A shut-off
+    domain prints only its state.* lines: the rest is None. An unknown or missing state is 'unknown'; lines that are not key=value are skipped."""
+    doms, cur = [], None
+    for line in text.splitlines():
+        line = line.strip()
+        if line.startswith("Domain: '") and line.endswith("'") and len(line) > 10:
+            cur = {"name": line[9:-1]}
+            doms.append(cur)
+            continue
+        key, eq, val = line.partition("=")
+        if cur is not None and eq:
+            cur[key] = val
+    return [{"name": d["name"], "state": VM_STATES.get(_vint(d.get("state.state")), "unknown"), "vcpus": _vint(d.get("vcpu.current")),
+             "mem_kib": _vint(d.get("balloon.current")), "mem_max_kib": _vint(d.get("balloon.maximum")), "cpu_ns": _vint(d.get("cpu.time"))}
+            for d in doms]
+
+
+def vm_cpu_pct(prev, cur, vcpus):
+    """Percent of the VM's vCPUs used between two samples (monotonic s, cpu.time ns); None on the first sample, a reset counter (the VM
+    restarted), no time elapsed or no vCPU count. Held to 0-100."""
+    if not prev or not cur or prev[1] is None or cur[1] is None or not vcpus:
+        return None
+    dt, dns = cur[0] - prev[0], cur[1] - prev[1]
+    if dt <= 0 or dns < 0:
+        return None
+    return round(min(100.0, dns / (dt * 1e9) / vcpus * 100), 1)
+
+
+def collect_vms(clock=time.monotonic):
+    """net.json 'vms': the libvirt/KVM domains of qemu:///system (fixed argv, 5 s per command). Raises Absent without virsh, RuntimeError
+    when virsh fails or times out (libvirtd down)."""
+    rc, out, err = run(*VIRSH, "list", "--all", "--autostart", "--name", timeout=VIRSH_TIMEOUT_S)
+    if rc != 0:
+        raise RuntimeError("virsh list timed out" if rc is None else (err or "virsh list failed"))
+    auto = parse_virsh_names(out)
+    rc, out, err = run(*VIRSH, "domstats", "--raw", "--state", "--cpu-total", "--balloon", "--vcpu", timeout=VIRSH_TIMEOUT_S)
+    if rc != 0:
+        raise RuntimeError("virsh domstats timed out" if rc is None else (err or "virsh domstats failed"))
+    t, rows, seen = clock(), [], {}
+    for d in parse_domstats(out)[:VMS_MAX]:
+        name, ns = d["name"], d.pop("cpu_ns")
+        d["cpu_pct"] = vm_cpu_pct(_VM_PREV.get(name), (t, ns), d["vcpus"]) if d["state"] in ("running", "blocked") else None
+        if ns is not None:
+            seen[name] = (t, ns)
+        d["autostart"] = name in auto
+        d["name"] = name[:VM_NAME_MAX]
+        rows.append(d)
+    _VM_PREV.clear()
+    _VM_PREV.update(seen)
+    return rows
 
 
 SMART_TTL_S, SMART_TIMEOUT_S, SMART_PASS_S = 1800, 10, 25  # a pass starts no new disk after 25 s

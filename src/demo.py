@@ -196,7 +196,9 @@ def snapshot(now=None, os_name=None):
            "smart": [{"dev": "nvme0n1", "model": "Demo NVMe 1TB", "health": "PASSED", "wear": 7, "spare": 100, "media": 0, "crit": 0, "poh": 8200,
                       "realloc": None, "grown": False},
                      {"dev": "sda", "model": "Demo SATA SSD", "health": "PASSED", "wear": None, "spare": None, "media": None, "crit": None,
-                      "poh": 21000, "realloc": 0, "grown": False}]}
+                      "poh": 21000, "realloc": 0, "grown": False}],
+           "vms": [{"name": "web-01", "state": "running", "autostart": True, "vcpus": 2, "mem_kib": 4 * 2 ** 20, "mem_max_kib": 4 * 2 ** 20, "cpu_pct": 12.5},
+                   {"name": "lab-win", "state": "shutoff", "autostart": False, "vcpus": None, "mem_kib": None, "mem_max_kib": None, "cpu_pct": None}]}
     mach = machine(os_name)
     total = mach["boot"]["total"] if mach["boot"] else 0.0
     parts = {"firmware": 5.1, "loader": 2.0, "kernel": 1.2, "initrd": 1.1}
@@ -274,7 +276,7 @@ def _native(net, boot, os_name, now):
                     unsupported=["analyze", "blame", "journal", "kernlog"], absent=["analyze", "blame", "journal", "kernlog"])
         for k in ("analyze", "blame", "journal", "kernlog"):
             boot.pop(k, None)
-    gone = ("ufw", "docker_user", "iptables", "f2b", "drops")
+    gone = ("ufw", "docker_user", "iptables", "f2b", "drops", "vms")
     net = {k: v for k, v in net.items() if k not in gone and k not in ("users", "keys", "cron", "units", "smart")}  # Linux only
     net.update(os=os_name, firewall=fw, listeners=own + common, absent=list(gone), unsupported=list(gone))
     if not win:

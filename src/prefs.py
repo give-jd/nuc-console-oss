@@ -56,7 +56,7 @@ PRESET_CODES = {"default": "n", "security": "s", "server": "v", "desktop": "d"}
 ORDER_CODES = {"severity": "s", "fixed": "f"}
 KPI_CODES = dict(zip(KPI_IDS, ("pb", "in", "la", "be", "dl", "fw", "cp", "rm", "dk", "tp", "ld", "ct", "uh", "fu", "sh", "tn", "rx", "tx",
                                "up", "hl", "ai")))
-CARD_CODES = dict(zip(CARDS, ("at", "ex", "wa", "fw", "sy", "ct", "db", "bo", "nt", "se", "ts", "dd", "di")))
+CARD_CODES = dict(zip(CARDS, ("at", "ex", "wa", "fw", "sy", "ct", "db", "bo", "nt", "se", "ts", "dd", "di", "vm")))
 
 DEFAULTS = {"theme": "auto", "density": "desk", "start_view": "overview", "preset": "default", "order": "severity"}
 FIELDS = ("theme", "density", "start_view", "preset", "order", "kpis", "layout", "hidden")
@@ -84,13 +84,13 @@ _WIDE = ("attention", "exposure")  # the default preset: these two cards are 2 c
 _PRESET_DATA = {
     "default": {"kpis": "problems internet lan beyond cpu ram disk temp", "hidden": ""},  # layout: the section order (see preset_prefs)
     "security": {"layout": "attention:2 exposure:2 firewall webapps databases sessions tailscale containers system boot disks "
-                           "network_traffic docker_disk",
+                           "network_traffic docker_disk vms",
                  "kpis": "problems internet lan beyond containers health", "hidden": ""},
-    "server": {"layout": "attention:2 system:2 containers databases disks docker_disk boot exposure:2 webapps firewall network_traffic "
+    "server": {"layout": "attention:2 system:2 containers databases disks docker_disk vms boot exposure:2 webapps firewall network_traffic "
                          "sessions tailscale",
                "kpis": "problems cpu ram disk temp containers load health", "hidden": ""},
     "desktop": {"layout": "attention:2 system:2 disks network_traffic sessions exposure:2 firewall boot",
-                "kpis": "problems cpu ram disk temp ai", "hidden": "containers databases docker_disk webapps tailscale"},
+                "kpis": "problems cpu ram disk temp ai", "hidden": "containers databases docker_disk webapps tailscale vms"},
 }
 
 

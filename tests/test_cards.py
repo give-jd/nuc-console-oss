@@ -249,7 +249,7 @@ class RegistryTests(unittest.TestCase):
             lines, _hid = ansi.card_lines(card, 80)
             self.assertTrue(lines and all(isinstance(x, str) for x in lines))
             # the cards built of components are not Raw; the others still draw the lines render.py has always drawn
-            self.assertEqual(isinstance(card.body[0], ui.Raw), id not in ("disks", "docker_disk", "sessions", "tailscale", "network_traffic", "system", "containers", "databases", "boot",
+            self.assertEqual(isinstance(card.body[0], ui.Raw), id not in ("disks", "docker_disk", "sessions", "tailscale", "network_traffic", "vms", "system", "containers", "databases", "boot",
                                                                          "attention", "exposure", "firewall", "webapps"))
 
     def test_the_card_is_what_the_section_draws(self):

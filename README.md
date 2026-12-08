@@ -34,7 +34,7 @@ Linux: no X11, no browser · macOS/Windows: one full-screen local page · no dep
 | 🗺️ **Map** | who reaches what, and *what is behind it*: zone → open port → process or container → what that one uses (`LAN → :8080 → shop-web → shop-api → shop-db`), what breaks if something is down, compose stacks, outbound connections. Every link says how it is known (*seen* / *declared* / *same network*); navigable: open, close, expand all, details of any node, problems only (console `2`, web **map** link). In the browser also as a **graph** of circles and lines, like Obsidian: drag, zoom, the local graph of one node |
 | 🐳 **Containers & databases** | per-stack health, real published ports, *who actually connects* to each DB (seen inside its network namespace) |
 | 🧮 **CPU, like htop** | a screen of its own (console `3`, web **cpu** link): model, cores and P/E cores, caches, per-core load (user / system / iowait) with frequency and temperature, load average, context switches, throttling, and the processes sortable by CPU, memory, time, PID or user, with a details pane. Names only, never command lines (they can hold passwords) |
-| 🌡️ **Health now** | boot time and slowest units, failed units, journal errors, CPU/NVMe temperature, thermal throttling, disks, traffic |
+| 🌡️ **Health now** | boot time and slowest units, failed units, journal errors, CPU/NVMe temperature, thermal throttling, disks, traffic, libvirt/KVM virtual machines (state, autostart, CPU, memory) |
 | 🩺 **HEALTH over time** | a small local history (SQLite) and a screen of its own (console `4`, web **health** link): over the last day, week or month, which apps use the CPU and memory, which crash, hang or get killed, which services and containers keep restarting, hot hours, disks filling up ("full in 12 days"), noisy or new log messages, each with how to fix it. Rules over numbers; names and counts only, never command lines or log lines as they are ([docs/HEALTH.md](docs/HEALTH.md)) |
 | 🕑 **EVENTS timeline** | what happened and when, newest first, from the same history: crashes, out-of-memory kills, restarts, failed services, unexpected shutdowns, and alarms that opened or cleared. Console `e`, web **events** link, `/api/v1/events`, CSV and JSON download; made for the morning after an incident ([docs/HEALTH.md](docs/HEALTH.md#events-the-timeline)) |
 | 🤖 **AI advisor** *(optional, off by default)* | an **AI** page (web **ai** link) and screen (console `5`) read this machine's RAM, GPU and GPU memory and tell, model by model, whether it *fits entirely on the GPU*, runs on *GPU+CPU* or *in RAM*, *fits but slows the PC*, or is *too big*, with a rough speed; **choose a model and it does the rest**: downloads the model server (Ollama, hash-pinned, no installer) and the open model (12 sizes, 0.5 to 19 GB) with a progress bar into a folder it names, starts it on 127.0.0.1, on the GPU when there is one, and turns the AI on (**AI on/off** is one button or key); a chat on the web page; `nuc-console-ai` / `nuc-console-ask` do the same from a terminal. It turns the HEALTH findings into plain advice and answers questions from the history. It analyses, **never acts**; Linux, macOS, Windows ([docs/AI.md](docs/AI.md)) |
@@ -118,7 +118,7 @@ A home server or NUC with a monitor attached usually shows a login prompt nobody
 | OS | **Linux** with systemd (Debian/Ubuntu/Fedora/Arch… anything with `systemd`, `/proc`, `/sys`) · **macOS** 11 or newer · **Windows** 10/11 or Server 2019+ (64-bit x86 or ARM) |
 | Python | 3.8 or newer, standard library only, and **none needed on the machine for a release archive: every archive carries its own** (Linux and macOS: a python-build-standalone CPython, Windows: the official embeddable Python). From a clone: Linux the system's `python3`; macOS a python.org or Command Line Tools Python, installed from python.org (hash-checked) if missing; Windows a private copy of the embeddable Python, downloaded once, hash-checked, and kept for the next update |
 | Root | only for the installers, the updater of an installed one and the collector service (Windows: Administrator, the collector runs as SYSTEM). The [portable run](docs/PORTABLE.md) needs none (what needs it then shows less) |
-| Optional tools | Linux: `docker`, `ss` (iproute2), `ufw`, `iptables`, `fail2ban-client`, `tailscale`, `systemd-analyze`, `journalctl`, `nsenter`, `nvidia-smi` (the AI screen's NVIDIA memory). macOS/Windows: Docker Desktop (or OrbStack), Tailscale. Each one that is missing simply disables its section — nothing crashes |
+| Optional tools | Linux: `docker`, `ss` (iproute2), `ufw`, `iptables`, `fail2ban-client`, `tailscale`, `systemd-analyze`, `journalctl`, `nsenter`, `virsh` (the VMS card), `nvidia-smi` (the AI screen's NVIDIA memory). macOS/Windows: Docker Desktop (or OrbStack), Tailscale. Each one that is missing simply disables its section — nothing crashes |
 | Display | Linux: a virtual terminal. macOS/Windows: it opens at every login, your choice how — a normal browser window (default) or full screen (Alt+F4 / Cmd+Q closes it); text size with **A− / A+** |
 
 ## Download
@@ -210,6 +210,7 @@ everywhere, letters belong to one screen.
 containers = yes      databases = yes     exposure = yes      firewall = yes
 fail2ban   = yes      tailscale = yes     boot     = yes      docker_disk = yes
 network_traffic = yes sessions  = yes     disks    = yes      thermal  = yes
+vms      = yes      # VMS: libvirt/KVM virtual machines (Linux, needs virsh)
 cpu      = yes      health   = yes
 ai       = yes      # the AI screen and page (key 5): choose a local model, AI on/off ([ai] web_actions = no: read-only)
 webapps  = yes      map      = yes
@@ -218,7 +219,7 @@ webapps  = yes      map      = yes
 mode = overview       # overview (one screen, no keyboard) | rotate (3 pages, keys ← →)
 rotate_seconds = 15
 refresh_seconds = 2   # redraw every 1-10 s: console, full-screen window and browser pages (- / + on the page)
-# sections = attention, exposure, webapps, firewall, system, containers, databases, boot, network_traffic, sessions, tailscale, docker_disk, disks
+# sections = attention, exposure, webapps, firewall, system, containers, databases, boot, network_traffic, sessions, tailscale, docker_disk, disks, vms
 #            ^ fixed on-screen order (this is the default, by priority); columns fill left to right, never back-filled
 columns = 0           # 0 = real console size; set e.g. 235 if elements run off the screen
 rows = 0              # e.g. 65 if the bottom lines are cut by the monitor

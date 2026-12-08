@@ -277,7 +277,7 @@ class Fragment(unittest.TestCase):
         # the codes the cookie grammar was written with, and the cards nuc_config knows
         self.assertEqual(dict(webjs.CARD_CODES), {"attention": "at", "exposure": "ex", "webapps": "wa", "firewall": "fw", "system": "sy",
                                                    "containers": "ct", "databases": "db", "boot": "bo", "network_traffic": "nt",
-                                                   "sessions": "se", "tailscale": "ts", "docker_disk": "dd", "disks": "di"})
+                                                   "sessions": "se", "tailscale": "ts", "docker_disk": "dd", "disks": "di", "vms": "vm"})
         self.assertEqual([c for c, _ in webjs.CARD_CODES], list(nuc_config.SECTIONS))
         self.assertEqual(dict(webjs.CARD_CODES), prefs.CARD_CODES)  # the grammar of the server's cookie
         # a layout the editor writes is one the server reads back as it was

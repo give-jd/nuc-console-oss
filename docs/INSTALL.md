@@ -124,6 +124,7 @@ Optional tools — install only what you want to see; every missing one just dis
 | fail2ban | `fail2ban-client` |
 | tailscale | `tailscale` |
 | boot | `systemd-analyze`, `journalctl` |
+| vms | `virsh` (package `libvirt-clients`) |
 
 ## 2. Preview without installing (no root)
 
@@ -293,6 +294,15 @@ If `smartctl` (package `smartmontools`) or, for NVMe, `nvme` (`nvme-cli`) is ins
 (`/dev/nvme0n1`, `/dev/sda`; not USB sticks, loop or virtual devices) as root, at most every 30 minutes, and the DISKS card shows one line each. Without either
 tool nothing is shown and nothing alarms; a disk that cannot be read (a USB bridge, a virtual disk) shows `?`. Alarms: `disk-smart-failed` (error),
 `disk-wear` (warning from 80 % of the rated wear, error from 95 %), `disk-media-errors` (warning; error when the count grew since the previous look).
+
+### Virtual machines (optional)
+
+If `virsh` is installed, the collector (root) asks libvirt for the virtual machines of `qemu:///system` with two read-only commands
+(`virsh list --all --autostart --name`, `virsh domstats --raw --state --cpu-total --balloon --vcpu`, 5 s each), and the VMS card shows each
+VM's state, whether it starts with the host, its CPU (percent of its own vCPUs, from the second collection on) and its memory. Without `virsh`
+nothing alarms and the card says so; when libvirt does not answer the card is `?`. Alarms: `vm-down` (error: a VM with autostart is shut off or
+crashed) and `vm-paused` (warning: paused or suspended); both can be muted (`[alerts] mute`). `[features] vms = no` switches it off.
+On the console the card is drawn only where the screen has room for it: it never makes the other cards lose detail (the web always shows it).
 
 ## 6. Console font and screen blanking (optional)
 
