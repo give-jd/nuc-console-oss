@@ -50,7 +50,7 @@ def samples(key):
         return out + ([("0", "0")] if key.zero else [])
     return {
         ("dashboard", "sections"): [("disks, attention", "disks, attention, exposure, webapps, firewall, system, containers, databases, boot, "
-                                                         "network_traffic, sessions, tailscale, docker_disk")],
+                                                         "network_traffic, sessions, tailscale, docker_disk, vms")],
         ("ui", "kpis"): [("problems, cpu", "problems, cpu"), (confedit.NOTHING, confedit.NOTHING), ("", "")],
         ("host", "name"): [("nuc-a.lan_1", "nuc-a.lan_1"), ("", "")],
         ("alerts", "mute"): [("journal-errors, thermal", "journal-errors, thermal"), ("", "")],

@@ -133,6 +133,7 @@ FEATURE_WORDS = (  # [features], the settings page's switches, screens first: (k
     ("sessions", "Sessions", "logged-in users and SSH sessions"),
     ("disks", "Disks", "mounted filesystems"),
     ("thermal", "Thermal", "CPU and NVMe temperatures, throttling"),
+    ("vms", "Virtual machines", "libvirt/KVM VMs: state, autostart, CPU and memory (Linux, needs virsh)"),
 )
 
 _YESNO = ("yes", "no")

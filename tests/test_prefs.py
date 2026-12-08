@@ -96,7 +96,7 @@ class Tables(unittest.TestCase):
         self.assertEqual(" ".join(prefs.KPI_CODES.values()), "pb in la be dl fw cp rm dk tp ld ct uh fu sh tn rx tx up hl ai")
         self.assertEqual(" ".join(prefs.KPI_IDS), "problems internet lan beyond db_lan firewall cpu ram disk temp load containers "
                          "unhealthy failed_units ssh tailnet rx tx uptime health ai")
-        self.assertEqual(" ".join(prefs.CARD_CODES.values()), "at ex wa fw sy ct db bo nt se ts dd di")
+        self.assertEqual(" ".join(prefs.CARD_CODES.values()), "at ex wa fw sy ct db bo nt se ts dd di vm")
         self.assertEqual((prefs.MAX_KPIS, prefs.COOKIE_MAX), (8, 256))
 
     def test_every_card_of_the_dashboard_has_a_code(self):
@@ -218,7 +218,7 @@ class CookieGrammar(unittest.TestCase):
         self.assertEqual(prefs.parse_cookie("1.tl.k" + nine), {"theme": "light"})
         self.assertEqual(len(prefs.parse_cookie("1.k" + "_".join(["pb"] * 20))["kpis"]), 1, "repeats are not counted")
 
-    def test_all_thirteen_cards_and_eight_kpis_fit_the_cookie(self):
+    def test_all_fourteen_cards_and_eight_kpis_fit_the_cookie(self):
         p = {"theme": "high-contrast", "density": "compact", "start_view": "health", "preset": "desktop", "order": "fixed",
              "kpis": list(prefs.KPI_IDS)[:8], "layout": [(c, 4) for c in ALL], "hidden": []}
         s = prefs.dump_cookie(p)
@@ -515,14 +515,15 @@ class Presets(unittest.TestCase):
     def test_security(self):
         p = prefs.preset_prefs("security")
         self.assertEqual(p["layout"], [("attention", 2), ("exposure", 2), ("firewall", 1), ("webapps", 1), ("databases", 1), ("sessions", 1), ("tailscale", 1),
-                                       ("containers", 1), ("system", 1), ("boot", 1), ("disks", 1), ("network_traffic", 1), ("docker_disk", 1)])
+                                       ("containers", 1), ("system", 1), ("boot", 1), ("disks", 1), ("network_traffic", 1), ("docker_disk", 1),
+                                       ("vms", 1)])
         self.assertEqual(p["kpis"], "problems internet lan beyond containers health".split())
         self.assertEqual(p["hidden"], [])
 
     def test_server(self):
         p = prefs.preset_prefs("server")
-        self.assertEqual(p["layout"], [("attention", 2), ("system", 2), ("containers", 1), ("databases", 1), ("disks", 1), ("docker_disk", 1), ("boot", 1),
-                                       ("exposure", 2), ("webapps", 1), ("firewall", 1), ("network_traffic", 1), ("sessions", 1), ("tailscale", 1)])
+        self.assertEqual(p["layout"], [("attention", 2), ("system", 2), ("containers", 1), ("databases", 1), ("disks", 1), ("docker_disk", 1), ("vms", 1),
+                                       ("boot", 1), ("exposure", 2), ("webapps", 1), ("firewall", 1), ("network_traffic", 1), ("sessions", 1), ("tailscale", 1)])
         self.assertEqual(p["kpis"], "problems cpu ram disk temp containers load health".split())
         self.assertEqual(p["hidden"], [])
 
@@ -531,7 +532,7 @@ class Presets(unittest.TestCase):
         self.assertEqual(p["layout"], [("attention", 2), ("system", 2), ("disks", 1), ("network_traffic", 1), ("sessions", 1), ("exposure", 2), ("firewall", 1),
                                        ("boot", 1)])
         self.assertEqual(p["kpis"], "problems cpu ram disk temp ai".split())
-        self.assertEqual(p["hidden"], ["webapps", "containers", "databases", "tailscale", "docker_disk"], "a set: kept in the order of the sections")
+        self.assertEqual(p["hidden"], ["webapps", "containers", "databases", "tailscale", "docker_disk", "vms"], "a set: kept in the order of the sections")
 
     def test_every_preset_places_every_card_exactly_once(self):
         for name in prefs.PRESETS:
@@ -633,13 +634,13 @@ class Effective(unittest.TestCase):
         self.assertNotIn("sessions", [c for c, _ in prefs.visible_cards(p)])
         p, src = prefs.effective({"preset": "desktop", "hidden": []})
         self.assertEqual((p["hidden"], src["hidden"]), ([], "config.ini"), "explicitly nothing hidden beats the preset")
-        self.assertEqual(len(prefs.visible_cards(p)), 13)
+        self.assertEqual(len(prefs.visible_cards(p)), 14)
 
     def test_a_card_a_stronger_layout_names_is_not_hidden_by_a_weaker_hidden(self):
         p, src = prefs.effective({"preset": "desktop", "layout": [("containers", 2), ("attention", 1)]})
         self.assertEqual((src["layout"], src["hidden"]), ("config.ini", "preset"))
         self.assertNotIn("containers", p["hidden"])
-        self.assertEqual(p["hidden"], ["webapps", "databases", "tailscale", "docker_disk"])
+        self.assertEqual(p["hidden"], ["webapps", "databases", "tailscale", "docker_disk", "vms"])
         self.assertEqual(prefs.visible_cards(p)[:2], [("containers", 2), ("attention", 1)])
         # the other way round: a hidden list of the config beats the preset's layout
         p, _ = prefs.effective({"preset": "security", "hidden": ["firewall"]})
@@ -719,13 +720,13 @@ class VisibleCards(unittest.TestCase):
     def test_cards_the_layout_does_not_mention_are_appended(self):
         got = prefs.visible_cards({"layout": [("disks", 3), ("attention", 2)]})
         self.assertEqual([c for c, _ in got], ["disks", "attention"] + [c for c in ALL if c not in ("disks", "attention")])
-        self.assertEqual([w for _, w in got[2:]], [1] * 11, "a new card is 1 wide")
+        self.assertEqual([w for _, w in got[2:]], [1] * 12, "a new card is 1 wide")
 
     def test_a_card_added_by_an_upgrade_shows_up_at_the_end(self):
         old = [c for c in ALL if c != "disks"]
         got = prefs.visible_cards({"layout": [(c, 1) for c in old]}, ALL)
         self.assertEqual(got[-1], ("disks", 1))
-        self.assertEqual(len(got), 13)
+        self.assertEqual(len(got), 14)
 
     def test_unknown_cards_are_dropped(self):
         got = prefs.visible_cards({"layout": [("attention", 2), ("nope", 2), ("exposure", 1)]})
@@ -737,7 +738,7 @@ class VisibleCards(unittest.TestCase):
         got = prefs.visible_cards({"layout": [("attention", 2), ("disks", 1)], "hidden": ["disks", "sessions"]})
         self.assertNotIn("disks", [c for c, _ in got])
         self.assertNotIn("sessions", [c for c, _ in got])
-        self.assertEqual(len(got), 11)
+        self.assertEqual(len(got), 12)
         self.assertEqual(prefs.visible_cards({"hidden": ALL}), [])
 
     def test_a_card_whose_feature_is_off_is_not_available(self):
@@ -783,7 +784,7 @@ class ExportIni(unittest.TestCase):
         for line in ("theme = dark", "density = desk", "start_view = overview", "preset = desktop", "order = severity",
                      "kpis = problems, cpu, ram, disk, temp, ai",
                      "layout = attention:2, system:2, disks, network_traffic, sessions, exposure:2, firewall, boot",
-                     "hidden = webapps, containers, databases, tailscale, docker_disk"):
+                     "hidden = webapps, containers, databases, tailscale, docker_disk, vms"):
             self.assertIn(line + "\n", text)
         self.assertNotIn("web =", text)
         self.assertNotIn("web =", prefs.export_ini(dict(p, web="app")))  # [ui] web is gone: never written
@@ -1184,7 +1185,7 @@ class LayoutEditor(unittest.TestCase):
 
     def test_the_presets_hidden_cards_become_the_cookies(self):
         got = prefs.parse_cookie(prefs.apply_edit("1.pd", "ehat"))
-        self.assertEqual(set(got["hidden"]), {"attention", "containers", "databases", "docker_disk", "webapps", "tailscale"})
+        self.assertEqual(set(got["hidden"]), {"attention", "containers", "databases", "docker_disk", "webapps", "tailscale", "vms"})
         self.assertEqual(got["preset"], "desktop")  # the preset stays; its layout is now the reader's own
 
     def test_the_cookie_stays_valid_and_short_after_any_run_of_steps(self):

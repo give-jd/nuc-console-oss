@@ -41,7 +41,7 @@ Everything a script looks up is a literal selector, id or attribute name listed 
     data-edit      (main.grid[data-edit]) the layout editor page: REFRESH_JS does nothing there, BUILDER_JS starts
 
 Blocks: every card is an element with data-card="<id>" and data-rev="<revision>" (the revision changes when, and only when, the
-    card's HTML changes). Ids are unique: the 13 card ids of nuc_config.SECTIONS plus "__top" (the top bar: host, status pill, tabs,
+    card's HTML changes). Ids are unique: the 14 card ids of nuc_config.SECTIONS plus "__top" (the top bar: host, status pill, tabs,
     clock), "__kpis" (the KPI row) and "__view" (the body and toolbar of the Map, CPU, Health and AI pages: one block). A fragment holds the same blocks in the same order as the page; if the set or the order
     differs (a card appeared, went or moved) REFRESH_JS reloads the page. Inside a block:
     data-k="<key>"      a stable key (links, rows, details): focus and the open state of <details> survive a refresh by it
@@ -141,7 +141,7 @@ FRAG_ATTRS = (
 CARD_CODES = (
     ("attention", "at"), ("exposure", "ex"), ("webapps", "wa"), ("firewall", "fw"), ("system", "sy"), ("containers", "ct"),
     ("databases", "db"), ("boot", "bo"), ("network_traffic", "nt"), ("sessions", "se"), ("tailscale", "ts"), ("docker_disk", "dd"),
-    ("disks", "di"),
+    ("disks", "di"), ("vms", "vm"),
 )
 
 # The one door to the network, the same text in every script that fetches: only this server's own "/?..." pages, same origin,

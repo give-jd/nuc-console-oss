@@ -428,7 +428,7 @@ class Shell(unittest.TestCase):
         for c in used - {"card", "s1", "st-ok", "state", "bg", "fg", "c-a", "tbl"}:  # the article and its header are the shell's own (card_article)
             self.assertIn("." + c, css, c)
 
-    def test_every_class_of_the_thirteen_cards_is_styled(self):
+    def test_every_class_of_the_fourteen_cards_is_styled(self):
         """The markup of all the cards of the demo (the three demo systems), not of a hand-made sample: a class without a rule is a card that
         looks like the console's text. Matched as whole class names: `.c` is not `.cb`."""
         css, used, saved = webcss.CSS, set(), render.DEMO_OS

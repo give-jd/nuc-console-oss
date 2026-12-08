@@ -3,6 +3,13 @@
 All notable changes to nuc-console, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Every configuration key named here is described in [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
 
+## [2.11.0] - 2026-12-08
+
+A VMS card: the libvirt/KVM virtual machines of a Linux host.
+
+### Added
+- **A VMS card for libvirt/KVM virtual machines** (Linux, `[features] vms`, on by default): every VM of `qemu:///system` with its state, whether it starts with the host, its CPU (percent of its own vCPUs) and its memory, read by the root collector with two read-only `virsh` commands (5 s each, after every other network section). Two alarms, both mutable with `[alerts] mute`: `vm-down` (error: a VM with autostart is shut off or crashed) and `vm-paused` (warning: paused or suspended). Without `virsh` the card says it is not installed and nothing alarms; when libvirt does not answer the card is `?`. [INSTALL.md](docs/INSTALL.md#virtual-machines-optional), [CONFIGURATION.md](docs/CONFIGURATION.md).
+
 ## [2.10.2] - 2026-12-03
 
 A patch release: the Hosts view can read other nuc-console machines.
